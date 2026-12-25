@@ -1,0 +1,22 @@
+{
+  "slug": "riverside-one-act-night",
+  "name": "One-Act Night",
+  "venue": "Riverside Theatre (sample of a different venue)",
+  "starts_at": "2027-02-20T18:30:00",
+  "timezone": "Asia/Dhaka",
+  "limits": { "max_seats_per_booking": 4, "hold_seconds": 300, "holds_per_minute": 10 },
+  "charges": {
+    "service_fee_percent": "3", "service_fee_min": "20", "service_fee_max": "90",
+    "vat_percent": "7.5"
+  },
+  "sections": [
+    { "name": "Stalls", "price": "900", "seats_per_row": 16, "aisles_after": [4, 12],
+      "rows": ["AA", "BB", "CC", "DD", "EE"] },
+    { "name": "Balcony", "price": "450.50", "seats_per_row": 20, "aisles_after": [10],
+      "rows": ["1", "2", "3"] }
+  ],
+  "promotions": [
+    { "key": "MATES", "label": "Bring your mates", "scope": "booking", "percent": "10", "min_seats": 3 }
+  ],
+  "refund_tiers": [ { "hours_before": 48, "percent": "75" } ]
+}
