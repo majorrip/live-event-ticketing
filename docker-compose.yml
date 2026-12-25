@@ -1,0 +1,95 @@
+# `docker compose up` from a clean clone starts everything, with the seed data loaded.
+# Open http://localhost:8080
+
+x-backend: &backend
+  build: ./backend
+  image: ticketing-backend
+  environment: &backend-env
+    # From .env if set there; otherwise read from the files that `secrets` creates.
+    DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
+    DJANGO_SECRET_KEY_FILE: /run/ticketing/django_secret_key
+    PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-}
+    PAYMENT_WEBHOOK_SECRET_FILE: /run/ticketing/payment_webhook_secret
+    POSTGRES_PASSWORD_FILE: /run/ticketing/postgres_password
+    POSTGRES_HOST: db
+    REDIS_URL: redis://redis:6379/0
+    PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+    ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1,api}
+    COOKIE_SECURE: ${COOKIE_SECURE:-0}
+    GATEWAY_WEBHOOK_URL: http://api:8000/webhooks/payment
+    # On for the demo, so a reviewer can move the server clock. Turn it off in production.
+    ALLOW_TEST_CLOCK: ${ALLOW_TEST_CLOCK:-1}
+  volumes:
+    - secrets:/run/ticketing:ro
+
+services:
+  secrets:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD_FROM_ENV: ${POSTGRES_PASSWORD:-}
+    entrypoint: ["sh", "/make-secrets.sh"]
+    volumes:
+      - secrets:/run/ticketing
+      - ./deploy/make-secrets.sh:/make-secrets.sh:ro
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ticketing
+      POSTGRES_DB: ticketing
+      POSTGRES_PASSWORD_FILE: /run/ticketing/postgres_password
+    volumes:
+      - db:/var/lib/postgresql/data
+      - secrets:/run/ticketing:ro
+    shm_size: 256mb
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+    healthcheck:
+      # -h: during its first start PostgreSQL runs without TCP; do not call that ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ticketing"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    # AOF, so that a webhook waiting for its 9 minutes survives a restart.
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  api:
+    <<: *backend
+    command: ["sh", "-c", "python manage.py migrate && python manage.py seed && exec uvicorn config.asgi:application --host 0.0.0.0 --port 8000 --workers 2"]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/session')"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  worker:
+    <<: *backend
+    command: ["celery", "-A", "config", "worker", "-B", "-s", "/tmp/celerybeat", "-c", "2", "-l", "info"]
+    depends_on:
+      api: { condition: service_healthy }
+
+  web:
+    build: ./frontend
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  db:
+  redis:
+  secrets:
