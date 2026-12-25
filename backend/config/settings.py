@@ -66,9 +66,14 @@ DATABASES = {
         "PASSWORD": env("POSTGRES_PASSWORD"),
         "HOST": env("POSTGRES_HOST", "localhost"),
         "PORT": env("POSTGRES_PORT", "5432"),
-        "OPTIONS": {}
-        if env("DB_POOL", "1") == "0"
-        else {"pool": {"min_size": 2, "max_size": 20, "timeout": 10}},
+        "OPTIONS": {
+            # SSD storage, and queries too short to be worth compiling.
+            "options": "-c random_page_cost=1.1 -c jit=off",
+            # Tests open one connection per thread instead.
+            "pool": False
+            if env("DB_POOL", "1") == "0"
+            else {"min_size": 2, "max_size": 20, "timeout": 10},
+        },
     }
 }
 

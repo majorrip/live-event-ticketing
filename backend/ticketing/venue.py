@@ -59,7 +59,11 @@ def load_event(data: dict[str, Any], organizer: User) -> Event:
         for label in item["rows"]:
             row_position += 1
             row = SeatRow.objects.create(
-                event=event, section=section, label=label, position=row_position
+                event=event,
+                section=section,
+                label=label,
+                position=row_position,
+                seat_count=item["seats_per_row"],
             )
             Seat.objects.bulk_create(
                 Seat(

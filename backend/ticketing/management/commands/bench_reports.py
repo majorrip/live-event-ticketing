@@ -24,7 +24,9 @@ class Command(BaseCommand):
         event = Event.objects.select_related("organizer").get(slug=SLUG)
         client = Client()
         client.force_login(event.organizer)
-        first, last = sales_range(event)
+        sales = sales_range(event)
+        assert sales
+        first, last = sales
         period = f"first={first}&last={last}"
         base = f"/api/organizer/events/{event.pk}"
         cases = {

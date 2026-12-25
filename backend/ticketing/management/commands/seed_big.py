@@ -12,8 +12,8 @@ ROWS = 120  # per section
 SEATS = 500  # per row; 8 * 120 * 500 = 480,000 seats
 
 SQL = """
-INSERT INTO ticketing_seatrow (event_id, section_id, label, position)
-SELECT %(event)s, s.id, 'S' || s.position || 'R' || r, (s.position - 1) * %(rows)s + r
+INSERT INTO ticketing_seatrow (event_id, section_id, label, position, seat_count)
+SELECT %(event)s, s.id, 'S' || s.position || 'R' || r, (s.position - 1) * %(rows)s + r, %(seats)s
   FROM ticketing_section s, generate_series(1, %(rows)s) r WHERE s.event_id = %(event)s;
 
 INSERT INTO ticketing_seat (event_id, row_id, label, number, position)
@@ -68,7 +68,7 @@ INSERT INTO ticketing_bookingseat (booking_id, seat_id, section_id, active, list
     net_price, sold_at, cancelled_at)
 SELECT booking_id, seat_id, section_id, NOT gone, price, 0, price, at + interval '2 minutes',
        CASE WHEN gone THEN at + interval '7 days' END
-  FROM (SELECT *, is_first AND booking_no %% 33 = 0
+  FROM (SELECT *, is_first AND booking_no %% 32 = 0
                     AND at < %(now)s::timestamptz - interval '8 days' AS gone FROM lines) l;
 
 INSERT INTO ticketing_payment (booking_id, ref, status, amount_bdt, received_bdt, note,
@@ -135,7 +135,10 @@ class Command(BaseCommand):
                 )
             with connection.cursor() as cur:
                 values = {
-                    "event": event.pk, "rows": ROWS, "seats": SEATS, "bookings": bookings,
+                    "event": event.pk,
+                    "rows": ROWS,
+                    "seats": SEATS,
+                    "bookings": bookings,
                     "now": clock.now(),
                 }
                 for statement in SQL.split(";\n"):
@@ -146,6 +149,7 @@ class Command(BaseCommand):
             cur.execute("VACUUM (ANALYZE)")
         self.stdout.write(
             self.style.SUCCESS(
-                f"{bookings:,} bookings in event {event.pk} after {time.monotonic() - started:.0f} s"
+                f"{bookings:,} bookings in event {event.pk} "
+                f"after {time.monotonic() - started:.0f} s"
             )
         )

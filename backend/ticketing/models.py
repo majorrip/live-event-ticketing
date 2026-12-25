@@ -74,6 +74,7 @@ class SeatRow(models.Model):
     section = models.ForeignKey(Section, models.CASCADE, related_name="rows")
     label = models.CharField(max_length=10)
     position = models.PositiveIntegerField(help_text="Order from the stage")
+    seat_count = models.PositiveIntegerField(help_text="Set when the venue is loaded")
 
     class Meta:
         ordering = ["position"]
@@ -191,6 +192,15 @@ class Booking(models.Model):
         ]
         indexes = [
             models.Index(fields=["user", "-created_at"], name="booking_by_user"),
+            # Booking list in page order, and the daily report without touching the table.
+            models.Index(
+                "event",
+                F("paid_at").desc(),
+                F("id").desc(),
+                include=["payable", "status"],
+                condition=Q(paid_at__isnull=False),
+                name="booking_sales",
+            ),
             models.Index(
                 fields=["hold_expires_at"], condition=Q(status="HELD"), name="booking_open_holds"
             ),
@@ -225,6 +235,16 @@ class BookingSeat(models.Model):
                 fields=["seat"], condition=Q(active=True), name="one_active_claim_per_seat"
             ),
             models.UniqueConstraint(fields=["booking", "seat"], name="seat_once_per_booking"),
+        ]
+        indexes = [
+            models.Index(
+                fields=["section", "sold_at"], condition=Q(active=True), name="seat_sales"
+            ),
+            models.Index(
+                fields=["booking"],
+                condition=Q(cancelled_at__isnull=False),
+                name="seat_cancelled",
+            ),
         ]
 
 
