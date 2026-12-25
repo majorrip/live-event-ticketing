@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test payment gateway</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0; background: #e9ecf1; color: #1b2130 }
+  main { max-width: 26rem; margin: 6vh auto; padding: 1.5rem; background: #fff; border-top: 6px solid #55607a }
+  h1 { font-size: 1.25rem; margin: 0 }
+  .amount { font-size: 2rem; font-weight: 700; margin: .5rem 0 0 }
+  p { margin: .25rem 0 1rem; color: #4b556b }
+  button { display: block; width: 100%; min-height: 48px; margin-top: .5rem; padding: .5rem 1rem; font: inherit;
+    text-align: left; border: 1px solid #55607a; background: #fff; color: inherit; cursor: pointer }
+  button:first-of-type { background: #26304a; color: #fff }
+  button:focus-visible { outline: 3px solid #1f6feb; outline-offset: 2px }
+</style>
+<main>
+  <h1>Test payment gateway</h1>
+  <p>No real money and no card. Choose what the bank should answer.</p>
+  <div class="amount">BDT {{ charge.amount }}</div>
+  <p>{{ charge.description }}<br>{{ charge.payment_ref }}</p>
+  {% if charge.choice %}
+    <p>This payment has already been answered.</p>
+    <a href="{{ charge.return_url }}">Back to your booking</a>
+  {% else %}
+  <form method="post">{% csrf_token %}
+    <button name="choice" value="succeed">Succeed</button>
+    <button name="choice" value="fail">Fail</button>
+    <button name="choice" value="twice">Succeed but send the webhook twice</button>
+    <button name="choice" value="late">Succeed but send the webhook after 9 minutes</button>
+    {% if can_skip %}
+    <button name="choice" value="late_now">Test hook: move the server clock 9 minutes ahead, then send it now</button>
+    {% endif %}
+  </form>
+  {% endif %}
+</main>
+</html>
