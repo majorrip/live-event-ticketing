@@ -12,6 +12,8 @@ docker compose up
 Open <http://localhost:8080>. The first start builds the images, creates random secrets in a volume, and loads
 the seed data: the Dhaka Winter Concert with bookings B1 to B6, and a second venue.
 
+Anyone can look at the events and the live seat maps. You sign in when you hold seats.
+
 | Login | Password | Role |
 |---|---|---|
 | `customer@example.com` | `concert-demo` | customer |
@@ -128,8 +130,21 @@ so a script injected into the page cannot read it, it is sent with the WebSocket
 signing out works at once. The session is stored in PostgreSQL and the browser keeps only the cookie, nothing in
 localStorage. The price is one small query per request, and CSRF protection: `SameSite=Lax` plus a token.
 
+## Who can see what
+
+| | Visitor | Customer | Organizer |
+|---|---|---|---|
+| Events, live seat map, prices | yes | yes | own events only |
+| Hold, pay, cancel | asked to sign in (401) | yes | no (403) |
+| A booking | no (401) | own only, others 404 | in the list of own events |
+| Reports | no (401) | no (403) | own events, others 404 |
+
+The server checks this for REST and for the WebSocket. A seat map never says who holds or bought a seat.
+
 ## Trade-offs
 
+- **Seat maps are public**, so people can look before they need an account. In return, the busiest pages are open
+  to everyone: a real sale would need a limit per network address in front of them.
 - **Whole rows are locked.** Two people in the same row wait for each other for a few milliseconds. In return the
   lonely-seat rule always holds.
 - **Each event has one version counter**, locked at the end of every seat change. This limits how fast one event

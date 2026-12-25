@@ -124,16 +124,19 @@ def open_as(browser: Browser):
     """Sign in with a fresh browser profile and open a path."""
     contexts = []
 
-    def open_page(who: str, path: str = "/", width: int = 1280, height: int = 900) -> Page:
+    def open_page(who: str | None, path: str = "/", width: int = 1280, height: int = 900) -> Page:
         context = browser.new_context(viewport={"width": width, "height": height})
         contexts.append(context)
         page = context.new_page()
         page.set_default_timeout(10_000)
-        page.goto(BASE)
+        if who is None:
+            page.goto(BASE + path)
+            return page
+        page.goto(BASE + "/sign-in")
         page.get_by_label("Email").fill(f"{who}@example.com")
         page.get_by_label("Password").fill("concert-demo")
         page.get_by_role("button", name="Sign in").click()
-        page.wait_for_selector("nav.top")
+        page.get_by_role("button", name="Sign out").wait_for()
         page.goto(BASE + path)
         return page
 

@@ -1,5 +1,6 @@
 """Part D in a real browser."""
 
+import os
 import re
 import time
 
@@ -240,3 +241,57 @@ def test_server_errors_have_a_way_out(event, open_as):
     page.unroute("**/map")
     page.get_by_role("button", name="Try again").click()
     wait_live(page)
+
+
+def sign_in(page: Page, who: str = "customer"):
+    page.get_by_label("Email").fill(f"{who}@example.com")
+    page.get_by_label("Password").fill("concert-demo")
+    page.get_by_role("button", name="Sign in", exact=True).click()
+
+
+def test_a_visitor_browses_and_signs_in_only_to_hold(event, open_as):
+    page = open_as(None, width=360, height=740)
+    expect(page.get_by_role("heading", name="Upcoming events")).to_be_visible()
+    expect(page.get_by_text("Seats from BDT 1,275").first).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth") == 360
+    assert page.evaluate(CONTRAST) == []
+    if shots := os.environ.get("SHOTS"):
+        page.screenshot(path=f"{shots}/landing.png")
+
+    page.goto(page.url.rstrip("/") + f"/events/{event}")
+    wait_live(page)
+    seat(page, "C-6").click()
+    seat(page, "C-7").click()
+    page.get_by_role("button", name=re.compile("^Hold 2 seats")).click()
+    expect(page.get_by_role("heading", name="Sign in to hold C-6 and C-7")).to_be_visible()
+    assert page.evaluate(CONTRAST) == []
+    if shots := os.environ.get("SHOTS"):
+        page.screenshot(path=f"{shots}/dialog.png")
+    page.keyboard.press("Escape")
+    assert look(page, "C-6") == "selected"
+    page.get_by_role("button", name=re.compile("^Hold 2 seats")).click()
+    sign_in(page)
+    page.wait_for_url("**/checkout/**")
+    expect(page.locator(".lines")).to_contain_text("C-6")
+
+
+def test_a_booking_link_returns_after_sign_in(open_as):
+    page = open_as(None, "/bookings")
+    sign_in(page)
+    expect(page.get_by_role("heading", name="My bookings")).to_be_visible()
+    page.get_by_role("button", name="Sign out").click()
+    expect(page.get_by_role("heading", name="Upcoming events")).to_be_visible()
+
+
+def test_an_organizer_signing_in_on_the_map_is_told_why_they_cannot_book(event, open_as):
+    page = open_as(None, f"/events/{event}")
+    seat(page, "C-1").click()
+    page.get_by_role("button", name=re.compile("^Hold 1 seat")).click()
+    sign_in(page, "organizer")
+    expect(page.get_by_text("only customers can book")).to_be_visible()
+
+
+def test_sign_in_never_leads_to_another_site(open_as):
+    page = open_as(None, "/sign-in?next=//example.com")
+    sign_in(page)
+    expect(page.get_by_role("heading", name="Upcoming events")).to_be_visible()
