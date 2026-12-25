@@ -91,9 +91,9 @@ export function useSeatMap(eventId: number) {
         }, PING_EVERY);
       };
       ws.onclose = (event) => {
-        if (event.code === 4401 || event.code === 4404) {
+        if (event.code === 4404) {
           stopped = true;
-          setError("You cannot open this seat map. Sign in again.");
+          setError("This seat map is not available.");
         }
         lost(ws);
       };

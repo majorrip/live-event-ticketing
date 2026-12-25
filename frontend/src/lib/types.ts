@@ -11,6 +11,8 @@ export interface EventSummary {
   timezone: string;
 }
 
+export interface ListedEvent extends EventSummary { price_from: number | null }
+
 export type SeatState = "free" | "held" | "sold";
 export interface Seat {
   seat: string;

@@ -1,20 +1,22 @@
 import "@fontsource-variable/anek-latin/wdth.css";
-import { StrictMode, useCallback, useEffect, useState, type SyntheticEvent } from "react";
+import { StrictMode, useCallback, useEffect, useState, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { api, messageOf, onSignedOut } from "./lib/api";
-import { dateTime } from "./lib/format";
-import type { EventSummary, User } from "./lib/types";
+import { bdt, dateTime } from "./lib/format";
+import type { ListedEvent, User } from "./lib/types";
 import { BookingPage, BookingsPage } from "./pages/BookingPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { SeatMapPage } from "./pages/SeatMapPage";
 import { Failed, Loading } from "./parts/common";
+import { SignInForm } from "./parts/SignInForm";
 import "./styles.css";
 
 function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const location = useLocation();
   const load = useCallback(() => {
     setError(null);
     api<{ user: User | null }>("/api/session").then((s) => setUser(s.user)).catch((e: unknown) => setError(messageOf(e)));
@@ -25,26 +27,35 @@ function App() {
   }, [load]);
 
   if (error) return <Failed message={error} retry={load} />;
-  if (user === undefined) return <Loading what="your account" />;
-  if (user === null) return <SignIn onSignIn={setUser} />;
+  if (user === undefined) return <Loading what="the page" />;
 
-  const organizer = user.role === "organizer";
-  const signOut = () => void api("/api/session", { method: "DELETE" }).finally(() => { setUser(null); load(); });
+  const organizer = user?.role === "organizer";
+  const customer = user?.role === "customer";
+  const signOut = () => void api("/api/session", { method: "DELETE" })
+    // A full load, so that nothing of this account stays in memory.
+    .finally(() => window.location.assign("/"));
+  const here = encodeURIComponent(location.pathname);
+  // A booking link opened while signed out leads to sign-in, and from there back to the booking.
+  const mine = (page: ReactElement) =>
+    customer ? page : <Navigate to={user ? "/" : `/sign-in?next=${here}`} replace />;
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
       <nav className="top" aria-label="Main">
         <Link to="/">{organizer ? "Sales" : "Events"}</Link>
-        {!organizer && <Link to="/bookings">My bookings</Link>}
-        <button onClick={signOut}>Sign out<span className="who"> {user.email}</span></button>
+        {customer && <Link to="/bookings">My bookings</Link>}
+        {user
+          ? <button onClick={signOut}>Sign out<span className="who"> {user.email}</span></button>
+          : location.pathname !== "/sign-in" && <Link className="right" to={`/sign-in?next=${here}`}>Sign in</Link>}
       </nav>
       <main id="main">
         <Routes>
           <Route path="/" element={organizer ? <DashboardPage /> : <EventsPage />} />
-          <Route path="/events/:eventId" element={<SeatMapPage readOnly={organizer} />} />
-          {!organizer && <Route path="/checkout/:id" element={<CheckoutPage />} />}
-          {!organizer && <Route path="/bookings" element={<BookingsPage />} />}
-          {!organizer && <Route path="/bookings/:id" element={<BookingPage />} />}
+          <Route path="/sign-in" element={<SignInPage user={user} onSignIn={setUser} />} />
+          <Route path="/events/:eventId" element={<SeatMapPage user={user} onSignIn={setUser} />} />
+          <Route path="/checkout/:id" element={mine(<CheckoutPage />)} />
+          <Route path="/bookings" element={mine(<BookingsPage />)} />
+          <Route path="/bookings/:id" element={mine(<BookingPage />)} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
@@ -52,52 +63,36 @@ function App() {
   );
 }
 
-function SignIn({ onSignIn }: { onSignIn: (user: User) => void }) {
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  async function submit(e: SyntheticEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    setBusy(true);
-    setError(null);
-    try {
-      const answer = await api<{ user: User }>("/api/session", { body: { email: form.get("email"), password: form.get("password") } });
-      onSignIn(answer.user);
-    } catch (e) {
-      setError(messageOf(e));
-      setBusy(false);
-    }
-  }
+function SignInPage({ user, onSignIn }: { user: User | null; onSignIn: (user: User) => void }) {
+  const next = new URLSearchParams(useLocation().search).get("next") ?? "/";
+  // Only a path of this site, never "//elsewhere.example" from a crafted link.
+  if (user) return <Navigate to={/^\/(?![/\\])/.test(next) ? next : "/"} replace />;
   return (
-    <main className="sign-in">
-      <h1>Sign in to choose your seats</h1>
-      <form onSubmit={(e) => void submit(e)}>
-        <label>Email<input name="email" type="email" autoComplete="username" required /></label>
-        <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
-        {error && <p className="hint hint-warn" role="alert">{error}</p>}
-        <button className="button primary" disabled={busy}>Sign in</button>
-      </form>
-    </main>
+    <div className="sign-in">
+      <h1>Sign in</h1>
+      <SignInForm onSignIn={onSignIn} />
+    </div>
   );
 }
 
 function EventsPage() {
-  const [events, setEvents] = useState<EventSummary[] | null>(null);
+  const [events, setEvents] = useState<ListedEvent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => {
     setError(null);
-    api<EventSummary[]>("/api/events").then(setEvents).catch((e: unknown) => setError(messageOf(e)));
+    api<ListedEvent[]>("/api/events").then(setEvents).catch((e: unknown) => setError(messageOf(e)));
   }, []);
   useEffect(load, [load]);
   if (error) return <Failed message={error} retry={load} />;
   if (!events) return <Loading what="events" />;
   return (
     <div className="page narrow">
-      <h1>Events</h1>
+      <h1>Upcoming events</h1>
+      <p className="lead">Look at the seats freely. You sign in when you want to hold some.</p>
       {events.length === 0 && <p className="empty">Nothing is on sale right now. Come back soon.</p>}
       <ul className="cards">
         {events.map((e) => (
-          <li key={e.id}><Link to={`/events/${e.id}`}><strong>{e.name}</strong><span>{dateTime(e.starts_at, e.timezone)}</span><span>{e.venue}</span></Link></li>
+          <li key={e.id}><Link to={`/events/${e.id}`}><strong>{e.name}</strong><span>{dateTime(e.starts_at, e.timezone)}</span><span>{e.venue}</span>{e.price_from !== null && <span className="from">Seats from BDT {bdt(e.price_from)}</span>}</Link></li>
         ))}
       </ul>
     </div>

@@ -4,12 +4,14 @@ import { api, ApiError, messageOf } from "../lib/api";
 import { useServerNow } from "../lib/clock";
 import { bdt, countdown, dateTime, list, plural } from "../lib/format";
 import { stateAt } from "../lib/seatmap";
-import type { Booking, Quote, Violation } from "../lib/types";
+import type { Booking, Quote, User, Violation } from "../lib/types";
 import { useSeatMap } from "../lib/useSeatMap";
 import { Breakdown, Failed, Loading } from "../parts/common";
 import { Legend, SeatGrid, type Look } from "../parts/SeatGrid";
+import { SignInForm } from "../parts/SignInForm";
 
-export function SeatMapPage({ readOnly }: { readOnly: boolean }) {
+export function SeatMapPage({ user, onSignIn }: { user: User | null; onSignIn: (user: User) => void }) {
+  const readOnly = user?.role === "organizer";
   const eventId = Number(useParams().eventId);
   const navigate = useNavigate();
   const { map, link, error, reload } = useSeatMap(eventId);
@@ -21,6 +23,7 @@ export function SeatMapPage({ readOnly }: { readOnly: boolean }) {
   const [message, setMessage] = useState<{ tone: "warn" | "info"; text: string } | null>(null);
   const [quote, setQuote] = useState<{ for: string; data: Quote } | null>(null);
   const [holding, setHolding] = useState(false);
+  const signIn = useRef<HTMLDialogElement>(null);
   const attempt = useRef<{ seats: string; key: string } | null>(null);
   const suggestion = useRef<{ for: string; index: number }>({ for: "", index: 0 });
 
@@ -119,6 +122,10 @@ export function SeatMapPage({ readOnly }: { readOnly: boolean }) {
       attempt.current = null; // an old hold for the same choice that is over by now
       setMessage({ tone: "warn", text: "That hold has ended. Press Hold again to start a new one." });
     } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        setHolding(false);
+        return signIn.current?.showModal(); // the session ended in the meantime
+      }
       if (e instanceof ApiError && e.status !== 0) attempt.current = null;
       const taken = e instanceof ApiError ? e.violations.filter((v) => v.rule === "SEAT_TAKEN").flatMap((v) => v.seats) : [];
       if (taken.length) {
@@ -131,6 +138,13 @@ export function SeatMapPage({ readOnly }: { readOnly: boolean }) {
       }
     }
     setHolding(false);
+  }
+
+  /** Signing in happens on top of the map, so the chosen seats stay and are held right after. */
+  function signedIn(who: User) {
+    signIn.current?.close();
+    onSignIn(who);
+    if (who.role === "customer") void holdSeats();
   }
 
   if (error) return <Failed message={error} retry={reload} />;
@@ -158,6 +172,7 @@ export function SeatMapPage({ readOnly }: { readOnly: boolean }) {
           <Link className="button small" to={`/checkout/${hold.id}`}>Go to checkout</Link>
         </div>
       )}
+      {readOnly && <div className="strip">You are signed in as an organizer. You can watch the seats here, but only customers can book.</div>}
       {!map.sales_open && <div className="strip">Ticket sales for this event have ended.</div>}
       {map.sales_open && allGone && <div className="strip">Every seat is taken right now. Seats come back here when a hold ends or a booking is cancelled.</div>}
 
@@ -213,14 +228,22 @@ export function SeatMapPage({ readOnly }: { readOnly: boolean }) {
                     <Breakdown price={fresh.price} />
                   </details>
                 )}
-                <button className="button primary" disabled={holding || violations.length > 0} onClick={() => void holdSeats()}>
+                <button className="button primary" disabled={holding || violations.length > 0} onClick={() => (user ? void holdSeats() : signIn.current?.showModal())}>
                   {holding ? "Holding your seats" : `Hold ${plural(selected.length, "seat")} for ${Math.round(map.hold_seconds / 60)} minutes`}
                 </button>
+                {!user && <p className="fine">You sign in first. Your choice stays.</p>}
               </>
             )}
           </aside>
         )}
       </div>
+
+      <dialog ref={signIn} className="dialog" aria-labelledby="sign-in-title">
+        <h2 id="sign-in-title">Sign in to hold {list(selected) || "seats"}</h2>
+        <p className="fine">Your seats are held for {Math.round(map.hold_seconds / 60)} minutes as soon as you are signed in.</p>
+        <SignInForm onSignIn={signedIn} />
+        <button className="button" onClick={() => signIn.current?.close()}>Back to the seats</button>
+      </dialog>
     </div>
   );
 }

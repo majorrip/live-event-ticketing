@@ -36,7 +36,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 .top { display: flex; gap: 20px; align-items: center; background: var(--ink); color: #fff; padding: 0 16px; min-height: 48px; }
 .top a, .top button { color: inherit; font: inherit; background: none; border: 0; padding: 12px 0; cursor: pointer; text-decoration: none; }
 .top a:hover, .top button:hover { text-decoration: underline; }
-.top button { margin-left: auto; }
+.top button, .top .right { margin-left: auto; }
 .top :focus-visible { outline-color: var(--marigold); }
 .who { display: none; }
 
@@ -174,10 +174,15 @@ legend { font-weight: 600; padding: 0; }
 .cards a:hover { border-left-color: var(--marigold); }
 .cards strong { font-size: 1.15rem; font-stretch: 110%; }
 .cards span { color: var(--ink-soft); }
+.cards .from { color: var(--ink); font-weight: 600; margin-top: 4px; }
 
 .sign-in { max-width: 400px; margin: 0 auto; padding: 12vh 20px; }
-.sign-in form { display: grid; gap: 14px; margin-top: 24px; }
-.sign-in label input { margin-top: 4px; }
+.sign-in-form { display: grid; gap: 14px; margin-top: 20px; }
+.sign-in-form input { margin-top: 4px; }
+.dialog { width: min(400px, calc(100vw - 32px)); padding: 20px; color: inherit; background: var(--paper); border: 2px solid var(--ink); border-radius: 6px; }
+.dialog::backdrop { background: rgb(18 48 58 / .6); }
+.dialog > .button, .dialog form .button { width: 100%; }
+.dialog > .button { margin-top: 10px; }
 
 /* --- organizer --- */
 .dash-head { display: grid; gap: 12px; }
