@@ -5,14 +5,17 @@ import asyncio
 import pytest
 from asgiref.sync import sync_to_async
 from channels.testing import WebsocketCommunicator
+from django.db import connection
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 
 from config.asgi import application
+from ticketing.clock import freeze
 from ticketing.models import Booking, Event, User
 from ticketing.seed_data import load_appendix_b, read
 from ticketing.venue import load_event
 
-from .conftest import NOON, api, hold
+from .conftest import NOON, api, dhaka, hold
 
 pytestmark = pytest.mark.django_db
 PERIOD = "first=2026-12-30&last=2027-01-10"
@@ -66,6 +69,8 @@ def test_visitors_can_look_without_an_account(event, customer, at):
         hold(customer, event, "C-1 C-2")
         (listed,) = visitor.get("/api/events").json()
         assert (listed["name"], listed["price_from"]) == ("Dhaka Winter Concert", 127_500)
+        assert listed["seats_left"] == 158 - 2
+        assert listed["plan"] == [[10] * 2, [12] * 4, [15] * 6]
         seat_map = visitor.get(f"{base}/map")
         assert seat_map.json()["my_hold"] is None
         assert customer.email not in seat_map.content.decode()
@@ -75,6 +80,8 @@ def test_visitors_can_look_without_an_account(event, customer, at):
         assert visitor.get(f"{base}/changes?after=0").json()["seq"] == 1
     with at(event.starts_at):
         assert visitor.get("/api/events").json() == []  # over, so not on the front page
+    with at(dhaka(2026, 12, 28, 12, 9)):  # the hold is over, no worker has run
+        assert visitor.get("/api/events").json()[0]["seats_left"] == 158
     event.is_listed = False
     event.save()
     assert visitor.get(f"{base}/map").status_code == 404
@@ -180,3 +187,16 @@ def test_a_map_too_big_to_draw_is_refused(event, customer):
     event.rows.update(seat_count=1_000)
     r = api(customer).get(f"/api/events/{event.pk}/map")
     assert (r.status_code, r.json()["error"]["code"]) == (422, "MAP_TOO_BIG")
+
+
+def test_event_cards_need_the_same_queries_for_any_number_of_events(event, organizer):
+    def queries():
+        with CaptureQueriesContext(connection) as found:
+            assert api().get("/api/events").status_code == 200
+        return len(found)
+
+    with freeze(NOON):
+        one = queries()
+        for n in range(3):
+            load_event(read("riverside_theatre") | {"slug": f"copy-{n}"}, organizer)
+        assert queries() == one

@@ -1,6 +1,6 @@
 """Model to JSON. Money leaves the API as integer poisha."""
 
-from django.db.models import Sum
+from django.db.models import Count, QuerySet, Sum
 
 from ..cancellations import tier_of
 from ..clock import now as clock_now
@@ -22,6 +22,30 @@ def event_summary(event: Event) -> dict:
         "starts_at": event.starts_at,
         "timezone": event.timezone,
     }
+
+
+def event_cards(events: QuerySet[Event]) -> list[dict]:
+    """Events with their seats left and the shape of the venue. Four queries for any number."""
+    found = list(events.prefetch_related("sections__rows"))
+    taken = dict(
+        BookingSeat.objects.filter(blocking(clock_now()), section__event__in=found)
+        .order_by()
+        .values_list("section__event_id")
+        .annotate(n=Count("pk"))
+    )
+    cards = []
+    for event in found:
+        sections = list(event.sections.all())
+        plan = [[row.seat_count for row in s.rows.all()] for s in sections]
+        cards.append(
+            event_summary(event)
+            | {
+                "price_from": min((s.price for s in sections), default=None),
+                "seats_left": sum(map(sum, plan)) - taken.get(event.pk, 0),
+                "plan": plan,
+            }
+        )
+    return cards
 
 
 def price(p: Price) -> dict:

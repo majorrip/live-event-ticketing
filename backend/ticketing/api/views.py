@@ -4,7 +4,6 @@ import logging
 
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.models import AnonymousUser
-from django.db.models import Min
 from django.http import HttpRequest, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
@@ -97,10 +96,9 @@ class EventsView(PublicView):
         events = (
             visible_events(request.user)
             .filter(starts_at__gt=clock.now())
-            .annotate(price_from=Min("sections__price"))
             .order_by("starts_at", "pk")
         )
-        return Response([present.event_summary(e) | {"price_from": e.price_from} for e in events])
+        return Response(present.event_cards(events))
 
 
 class SeatMapView(PublicView):

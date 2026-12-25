@@ -252,13 +252,13 @@ def sign_in(page: Page, who: str = "customer"):
 def test_a_visitor_browses_and_signs_in_only_to_hold(event, open_as):
     page = open_as(None, width=360, height=740)
     expect(page.get_by_role("heading", name="Upcoming events")).to_be_visible()
-    expect(page.get_by_text("Seats from BDT 1,275").first).to_be_visible()
+    expect(page.get_by_text("From BDT 1,275").first).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth") == 360
     assert page.evaluate(CONTRAST) == []
     if shots := os.environ.get("SHOTS"):
         page.screenshot(path=f"{shots}/landing.png")
 
-    page.goto(page.url.rstrip("/") + f"/events/{event}")
+    page.locator(f'a[href="/events/{event}"]').click()
     wait_live(page)
     seat(page, "C-6").click()
     seat(page, "C-7").click()

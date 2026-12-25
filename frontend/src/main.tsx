@@ -3,11 +3,11 @@ import { StrictMode, useCallback, useEffect, useState, type ReactElement } from 
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { api, messageOf, onSignedOut } from "./lib/api";
-import { bdt, dateTime } from "./lib/format";
-import type { ListedEvent, User } from "./lib/types";
+import type { User } from "./lib/types";
 import { BookingPage, BookingsPage } from "./pages/BookingPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
 import { DashboardPage } from "./pages/DashboardPage";
+import { EventsPage } from "./pages/EventsPage";
 import { SeatMapPage } from "./pages/SeatMapPage";
 import { Failed, Loading } from "./parts/common";
 import { SignInForm } from "./parts/SignInForm";
@@ -71,30 +71,6 @@ function SignInPage({ user, onSignIn }: { user: User | null; onSignIn: (user: Us
     <div className="sign-in">
       <h1>Sign in</h1>
       <SignInForm onSignIn={onSignIn} />
-    </div>
-  );
-}
-
-function EventsPage() {
-  const [events, setEvents] = useState<ListedEvent[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const load = useCallback(() => {
-    setError(null);
-    api<ListedEvent[]>("/api/events").then(setEvents).catch((e: unknown) => setError(messageOf(e)));
-  }, []);
-  useEffect(load, [load]);
-  if (error) return <Failed message={error} retry={load} />;
-  if (!events) return <Loading what="events" />;
-  return (
-    <div className="page narrow">
-      <h1>Upcoming events</h1>
-      <p className="lead">Look at the seats freely. You sign in when you want to hold some.</p>
-      {events.length === 0 && <p className="empty">Nothing is on sale right now. Come back soon.</p>}
-      <ul className="cards">
-        {events.map((e) => (
-          <li key={e.id}><Link to={`/events/${e.id}`}><strong>{e.name}</strong><span>{dateTime(e.starts_at, e.timezone)}</span><span>{e.venue}</span>{e.price_from !== null && <span className="from">Seats from BDT {bdt(e.price_from)}</span>}</Link></li>
-        ))}
-      </ul>
     </div>
   );
 }

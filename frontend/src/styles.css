@@ -174,7 +174,25 @@ legend { font-weight: 600; padding: 0; }
 .cards a:hover { border-left-color: var(--marigold); }
 .cards strong { font-size: 1.15rem; font-stretch: 110%; }
 .cards span { color: var(--ink-soft); }
-.cards .from { color: var(--ink); font-weight: 600; margin-top: 4px; }
+
+/* --- landing page --- */
+.events { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 20px; margin-top: 24px; }
+.events li { display: grid; }
+.event-card { position: relative; display: flex; flex-direction: column; background: var(--paper); border-radius: 6px; overflow: hidden; }
+.house-plan { display: block; width: 100%; background: var(--ink); border-bottom: 4px solid var(--marigold); }
+.event-body { flex: 1; display: grid; grid-template-columns: auto 1fr; grid-template-rows: 1fr auto; gap: 14px 16px; padding: 16px; }
+.event-date { display: grid; justify-items: center; align-content: start; min-width: 46px; line-height: 1; }
+.event-date strong { font-size: 2.3rem; font-stretch: 85%; }
+.event-date span { font-weight: 600; margin-top: 2px; }
+.event-what p { color: var(--ink-soft); }
+.event-what a { text-decoration: none; }
+.event-what a::after { content: ""; position: absolute; inset: 0; }
+.event-card:hover a { text-decoration: underline; }
+.event-card:focus-within { outline: 3px solid #0b63ce; outline-offset: 3px; }
+.event-what a:focus-visible { outline: none; }
+.event-sale { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+.event-sale span { color: var(--ink-soft); }
+.event-sale .few { color: var(--sindoor); font-weight: 600; }
 
 .sign-in { max-width: 400px; margin: 0 auto; padding: 12vh 20px; }
 .sign-in-form { display: grid; gap: 14px; margin-top: 20px; }

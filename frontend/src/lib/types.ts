@@ -11,7 +11,12 @@ export interface EventSummary {
   timezone: string;
 }
 
-export interface ListedEvent extends EventSummary { price_from: number | null }
+export interface ListedEvent extends EventSummary {
+  price_from: number | null;
+  seats_left: number;
+  /** Seats per row, for each section from the stage back. */
+  plan: number[][];
+}
 
 export type SeatState = "free" | "held" | "sold";
 export interface Seat {
