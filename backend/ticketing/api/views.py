@@ -84,7 +84,7 @@ class SessionView(APIView):
 
 class EventsView(APIView):
     def get(self, request):
-        events = visible_events(request.user).order_by("starts_at")
+        events = visible_events(request.user).order_by("starts_at", "pk")
         return Response([present.event_summary(e) for e in events])
 
 

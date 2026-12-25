@@ -1,11 +1,17 @@
 """Model to JSON. Money leaves the API as integer poisha."""
 
+from django.db.models import Sum
+
 from ..cancellations import tier_of
 from ..clock import now as clock_now
+from ..errors import Problem
 from ..models import Booking, BookingSeat, Event, Seat, SeatMapVersion
 from ..pricing import Price, percent
 from ..seats import blocking
 from ..states import S
+
+# The browser draws one button per seat. A bigger venue needs a map per section (see README).
+MAX_MAP_SEATS = 5_000
 
 
 def event_summary(event: Event) -> dict:
@@ -101,6 +107,13 @@ def booking(b: Booking) -> dict:
 
 def seat_map(event: Event, user) -> dict:
     """The whole map, with the version it belongs to."""
+    size = event.rows.aggregate(n=Sum("seat_count"))["n"] or 0
+    if size > MAX_MAP_SEATS:
+        raise Problem(
+            f"This event has {size:,} seats, too many to draw at once.",
+            code="MAP_TOO_BIG",
+            status=422,
+        )
     # Version first, seats second: a change in between is then delivered again, never missed.
     seq = map_version(event.pk)
     now = clock_now()

@@ -149,3 +149,9 @@ async def test_seat_change_arrives_within_a_second_and_gaps_can_be_filled(event,
         far = await sync_to_async(client.get)(f"/api/events/{event.pk}/changes?after=-500")
         assert far.json()["map"]["seq"] == 1
     await ws.disconnect()
+
+
+def test_a_map_too_big_to_draw_is_refused(event, customer):
+    event.rows.update(seat_count=1_000)
+    r = api(customer).get(f"/api/events/{event.pk}/map")
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "MAP_TOO_BIG")

@@ -38,7 +38,7 @@ class OrganizerView(APIView):
 class EventsView(OrganizerView):
     def get(self, request):
         result = []
-        for event in Event.objects.filter(organizer=request.user).order_by("starts_at"):
+        for event in Event.objects.filter(organizer=request.user).order_by("starts_at", "pk"):
             sales = reports.sales_range(event)
             result.append(
                 present.event_summary(event)
