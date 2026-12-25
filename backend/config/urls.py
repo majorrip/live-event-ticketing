@@ -17,6 +17,8 @@ api = [
     path("bookings/<uuid:booking_id>/pay", views.PayView.as_view()),
     path("bookings/<uuid:booking_id>/cancel", views.CancelView.as_view()),
     path("organizer/events", reports.EventsView.as_view()),
+    path("organizer/event-defaults", reports.DefaultsView.as_view()),
+    path("organizer/events/<int:event_id>/listed", reports.ListedView.as_view()),
     path("organizer/events/<int:event_id>/daily", reports.DailyView.as_view()),
     path("organizer/events/<int:event_id>/sections", reports.SectionsView.as_view()),
     path("organizer/events/<int:event_id>/bookings", reports.BookingListView.as_view()),
