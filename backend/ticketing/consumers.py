@@ -1,4 +1,6 @@
-"""One WebSocket per open seat map. It only ever sends; clients cannot change seats here."""
+"""One WebSocket per open seat map. It only ever sends; clients cannot change seats here.
+
+Visitors who are not signed in may watch a listed event. An organizer may watch only their own."""
 
 from typing import Any
 
@@ -9,7 +11,7 @@ from . import clock, live
 from .api.present import map_version
 from .api.views import visible_events
 
-SIGNED_OUT, NOT_ALLOWED = 4401, 4404
+NOT_ALLOWED = 4404
 
 
 class SeatMapConsumer(AsyncJsonWebsocketConsumer):
@@ -17,9 +19,6 @@ class SeatMapConsumer(AsyncJsonWebsocketConsumer):
         self.event_id: int = self.scope["url_route"]["kwargs"]["event_id"]
         user = self.scope["user"]
         await self.accept()  # accept first, or the browser never sees the close code
-        if not user.is_authenticated:
-            await self.close(SIGNED_OUT)
-            return
         allowed = await database_sync_to_async(
             lambda: visible_events(user).filter(pk=self.event_id).exists()
         )()

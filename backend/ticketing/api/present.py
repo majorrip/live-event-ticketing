@@ -141,11 +141,12 @@ def seat_map(event: Event, user) -> dict:
         }
         for s in event.sections.prefetch_related("rows")
     ]
-    my_hold = (
-        Booking.objects.filter(event=event, user=user, status=S.HELD, hold_expires_at__gt=now)
-        .order_by("-created_at")
-        .first()
-    )
+    my_hold = None
+    if user.is_authenticated:
+        mine = Booking.objects.filter(
+            event=event, user=user, status=S.HELD, hold_expires_at__gt=now
+        )
+        my_hold = mine.order_by("-created_at").first()
     return {
         "event": event_summary(event),
         "max_seats": event.max_seats_per_booking,

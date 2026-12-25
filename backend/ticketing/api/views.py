@@ -3,6 +3,8 @@
 import logging
 
 from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.models import AnonymousUser
+from django.db.models import Min
 from django.http import HttpRequest, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
@@ -30,9 +32,9 @@ log = logging.getLogger(__name__)
 MAX_CATCH_UP = 200
 
 
-def visible_events(user: User):
-    """Customers see events on sale; organizers see their own."""
-    if user.role == User.Role.ORGANIZER:
+def visible_events(user: User | AnonymousUser):
+    """Everyone sees the listed events, signed in or not; organizers see only their own."""
+    if user.is_authenticated and user.role == User.Role.ORGANIZER:
         return Event.objects.filter(organizer=user)
     return Event.objects.filter(is_listed=True)
 
@@ -82,19 +84,32 @@ class SessionView(APIView):
 # --- events and seat map ------------------------------------------------------------------
 
 
-class EventsView(APIView):
+class PublicView(APIView):
+    """Looking is free. Nothing here shows who holds or bought a seat; holding needs an account."""
+
+    permission_classes = [AllowAny]
+
+
+class EventsView(PublicView):
+    """What is coming up, soonest first."""
+
     def get(self, request):
-        events = visible_events(request.user).order_by("starts_at", "pk")
-        return Response([present.event_summary(e) for e in events])
+        events = (
+            visible_events(request.user)
+            .filter(starts_at__gt=clock.now())
+            .annotate(price_from=Min("sections__price"))
+            .order_by("starts_at", "pk")
+        )
+        return Response([present.event_summary(e) | {"price_from": e.price_from} for e in events])
 
 
-class SeatMapView(APIView):
+class SeatMapView(PublicView):
     def get(self, request, event_id: int):
         event = get_object_or_404(visible_events(request.user), pk=event_id)
         return Response(present.seat_map(event, request.user))
 
 
-class SeatChangesView(APIView):
+class SeatChangesView(PublicView):
     """Catch-up after lost messages: everything after version `after`, or a full map."""
 
     def get(self, request, event_id: int):
@@ -125,7 +140,7 @@ class SelectionInput(serializers.Serializer):
     )
 
 
-class QuoteView(APIView):
+class QuoteView(PublicView):
     """What this selection costs and which rules it breaks, before holding it."""
 
     def post(self, request, event_id: int):
@@ -153,7 +168,7 @@ class QuoteView(APIView):
         )
 
 
-class SuggestView(APIView):
+class SuggestView(PublicView):
     """Good seats side by side, best first, that pass the same rules as a hold."""
 
     def get(self, request, event_id: int):

@@ -8,7 +8,7 @@ from channels.testing import WebsocketCommunicator
 from django.test import Client
 
 from config.asgi import application
-from ticketing.models import User
+from ticketing.models import Booking, Event, User
 from ticketing.seed_data import load_appendix_b, read
 from ticketing.venue import load_event
 
@@ -51,12 +51,33 @@ def test_organizers_see_only_their_events(event, organizer, customer):
 
 def test_signed_out_is_401(event):
     for url in (
-        "/api/events",
-        f"/api/events/{event.pk}/map",
         "/api/bookings",
+        "/api/organizer/events",
         f"/api/organizer/events/{event.pk}/daily",
     ):
         assert api().get(url).status_code == 401
+    assert hold(None, event, "C-1 C-2").status_code == 401
+    assert not Booking.objects.exists()
+
+
+def test_visitors_can_look_without_an_account(event, customer, at):
+    visitor, base = api(), f"/api/events/{event.pk}"
+    with at(NOON):
+        hold(customer, event, "C-1 C-2")
+        (listed,) = visitor.get("/api/events").json()
+        assert (listed["name"], listed["price_from"]) == ("Dhaka Winter Concert", 127_500)
+        seat_map = visitor.get(f"{base}/map")
+        assert seat_map.json()["my_hold"] is None
+        assert customer.email not in seat_map.content.decode()
+        assert visitor.get(f"{base}/suggest?count=2&section=GOLD").json()["options"]
+        quote = visitor.post(f"{base}/quote", {"seats": ["D-1", "D-2"]}, format="json").json()
+        assert quote["price"]["gross"] == 450_000
+        assert visitor.get(f"{base}/changes?after=0").json()["seq"] == 1
+    with at(event.starts_at):
+        assert visitor.get("/api/events").json() == []  # over, so not on the front page
+    event.is_listed = False
+    event.save()
+    assert visitor.get(f"{base}/map").status_code == 404
 
 
 def test_sign_in_needs_csrf_and_sets_an_http_only_cookie(customer):
@@ -121,8 +142,12 @@ async def connect(event, user=None):
 
 @pytest.mark.django_db(transaction=True)
 async def test_socket_refuses_strangers(event):
+    ws = await connect(event)  # a visitor may watch a listed event
+    assert (await ws.receive_json_from())["type"] == "hello"
+    await ws.disconnect()
+    await sync_to_async(Event.objects.update)(is_listed=False)
     ws = await connect(event)
-    assert (await ws.receive_output())["code"] == 4401
+    assert (await ws.receive_output())["code"] == 4404
     other = await sync_to_async(User.objects.create_user)("o2@test.dev", "pw", role="organizer")
     ws = await connect(event, other)
     assert (await ws.receive_output())["code"] == 4404
