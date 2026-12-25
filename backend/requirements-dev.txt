@@ -5,3 +5,4 @@ pytest-asyncio==1.5.0
 ruff==0.17.8
 mypy==2.5.0
 django-stubs==6.1.4
+daphne==4.2.3
