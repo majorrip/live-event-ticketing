@@ -361,3 +361,25 @@ def test_only_the_organizer_can_open_the_add_event_screen(open_as):
     expect(page.get_by_role("heading", name="Add an event")).to_be_visible()
     if shots := os.environ.get("SHOTS"):
         page.screenshot(path=f"{shots}/new-event-wide.png")
+
+
+def test_seatmap_in_the_nav_opens_the_next_event_and_can_switch(event, open_as):
+    for who in (None, "customer", "organizer"):
+        page = open_as(who, width=360, height=740)
+        page.get_by_role("link", name="Seatmap", exact=True).click()
+        page.wait_for_url("**/events/*")
+        wait_live(page)
+        assert page.evaluate("document.documentElement.scrollWidth") == 360
+    assert page.evaluate(CONTRAST) == []
+
+    page = open_as(None, "/seatmap")
+    wait_live(page)
+    seat(page, "D-1").click()
+    page.get_by_role("combobox", name="Event").select_option(str(event))
+    page.wait_for_url(f"**/events/{event}")
+    wait_live(page)
+    assert look(page, "D-1") == "free"  # the choice for the other event is gone
+    expect(page.get_by_text("No seats chosen yet.")).to_be_visible()
+    if shots := os.environ.get("SHOTS"):
+        page.set_viewport_size({"width": 360, "height": 740})
+        page.screenshot(path=f"{shots}/nav.png")

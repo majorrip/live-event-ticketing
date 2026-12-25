@@ -35,6 +35,9 @@ ul { list-style: none; margin: 0; padding: 0; }
 .skip:focus { left: 8px; top: 8px; z-index: 20; background: var(--paper); padding: 8px 12px; }
 .top { display: flex; gap: 20px; align-items: center; background: var(--ink); color: #fff; padding: 0 16px; min-height: 48px; }
 .top a, .top button { color: inherit; font: inherit; background: none; border: 0; padding: 12px 0; cursor: pointer; text-decoration: none; }
+.top a, .top button { white-space: nowrap; }
+.top a[aria-current="page"] { box-shadow: inset 0 -4px var(--marigold); }
+@media (max-width: 559px) { .top { gap: 14px; } }
 .top a:hover, .top button:hover { text-decoration: underline; }
 .top button, .top .right { margin-left: auto; }
 .top :focus-visible { outline-color: var(--marigold); }
@@ -80,6 +83,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 /* --- seat map --- */
 .event-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
 .event-head p { color: var(--ink-soft); }
+.switch { display: grid; gap: 4px; margin-top: 14px; max-width: 420px; }
 .link { font-size: .92rem; padding-left: 16px; position: relative; }
 .link::before { content: ""; position: absolute; left: 0; top: .42em; width: 9px; height: 9px; border-radius: 50%; background: var(--leaf); }
 .link-connecting::before { background: none; border: 2px solid var(--ink-soft); }

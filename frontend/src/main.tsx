@@ -9,6 +9,7 @@ import { CheckoutPage } from "./pages/CheckoutPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { EventsPage } from "./pages/EventsPage";
 import { NewEventPage } from "./pages/NewEventPage";
+import { SeatmapEntry } from "./pages/SeatmapEntry";
 import { SeatMapPage } from "./pages/SeatMapPage";
 import { Failed, Loading } from "./parts/common";
 import { SignInForm } from "./parts/SignInForm";
@@ -44,6 +45,7 @@ function App() {
       <a className="skip" href="#main">Skip to content</a>
       <nav className="top" aria-label="Main">
         <Link to="/">{organizer ? "Sales" : "Events"}</Link>
+        <Link to="/seatmap" aria-current={location.pathname.startsWith("/events/") ? "page" : undefined}>Seatmap</Link>
         {organizer && <Link to="/new-event">Add event</Link>}
         {customer && <Link to="/bookings">My bookings</Link>}
         {user
@@ -55,6 +57,7 @@ function App() {
           <Route path="/" element={organizer ? <DashboardPage /> : <EventsPage />} />
           {organizer && <Route path="/new-event" element={<NewEventPage />} />}
           <Route path="/sign-in" element={<SignInPage user={user} onSignIn={setUser} />} />
+          <Route path="/seatmap" element={<SeatmapEntry />} />
           <Route path="/events/:eventId" element={<SeatMapPage user={user} onSignIn={setUser} />} />
           <Route path="/checkout/:id" element={mine(<CheckoutPage />)} />
           <Route path="/bookings" element={mine(<BookingsPage />)} />

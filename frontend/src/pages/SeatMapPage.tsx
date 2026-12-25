@@ -7,12 +7,20 @@ import { stateAt } from "../lib/seatmap";
 import type { Booking, Quote, User, Violation } from "../lib/types";
 import { useSeatMap } from "../lib/useSeatMap";
 import { Breakdown, Failed, Loading } from "../parts/common";
+import { EventSwitch } from "../parts/EventSwitch";
 import { Legend, SeatGrid, type Look } from "../parts/SeatGrid";
 import { SignInForm } from "../parts/SignInForm";
 
-export function SeatMapPage({ user, onSignIn }: { user: User | null; onSignIn: (user: User) => void }) {
-  const readOnly = user?.role === "organizer";
+interface Props { user: User | null; onSignIn: (user: User) => void }
+
+/** The key starts every event afresh: chosen seats never carry over to another event. */
+export function SeatMapPage(props: Props) {
   const eventId = Number(useParams().eventId);
+  return <EventSeatMap key={eventId} eventId={eventId} {...props} />;
+}
+
+function EventSeatMap({ eventId, user, onSignIn }: Props & { eventId: number }) {
+  const readOnly = user?.role === "organizer";
   const navigate = useNavigate();
   const { map, link, error, reload } = useSeatMap(eventId);
   // Whole seconds are enough here and spare the grid three of four renders.
@@ -165,6 +173,7 @@ export function SeatMapPage({ user, onSignIn }: { user: User | null; onSignIn: (
           {link === "live" ? "Live" : link === "connecting" ? "Connecting" : "Reconnecting. Seats may be out of date."}
         </p>
       </header>
+      <EventSwitch current={map.event} />
 
       {hold && mine.size > 0 && (
         <div className="strip">
