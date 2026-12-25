@@ -10,6 +10,7 @@ import uuid
 from pathlib import Path
 
 import pytest
+import redis
 from playwright.sync_api import Browser, Page, sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -105,6 +106,14 @@ def browser():
         )
         yield chrome
         chrome.close()
+
+
+@pytest.fixture(autouse=True)
+def fresh_limits():
+    """All tests share two accounts, so together they would hit the limits meant for one person."""
+    client = redis.Redis.from_url(ENV["REDIS_URL"])
+    for key in client.scan_iter("limit:*"):
+        client.delete(key)
 
 
 @pytest.fixture(autouse=True)
