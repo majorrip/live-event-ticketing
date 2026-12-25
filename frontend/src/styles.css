@@ -204,6 +204,30 @@ legend { font-weight: 600; padding: 0; }
 
 /* --- organizer --- */
 .dash-head { display: grid; gap: 12px; }
+.on-sale { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+
+/* --- new event --- */
+.new-event { display: grid; gap: 28px; margin-top: 24px; }
+.new-event fieldset { display: grid; gap: 12px; min-width: 0; }
+.new-event legend, .new-event summary { font-size: 1.15rem; font-weight: 650; font-stretch: 115%; margin-bottom: 12px; }
+.new-event details > * + * { margin-top: 12px; }
+.new-event input, .new-event select { margin-top: 4px; }
+.form { display: grid; gap: 28px; min-width: 0; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.wide { grid-column: 1 / -1; }
+@media (max-width: 559px) { .basics { grid-template-columns: minmax(0, 1fr); } }
+.part { background: var(--paper); padding: 14px; border-left: 6px solid var(--ink); display: grid; gap: 12px; }
+.part > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.part h3 { margin: 0; font-size: 1.05rem; }
+.note { font-weight: 400; color: var(--ink-soft); font-size: .92rem; }
+.ticks { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.ticks label { display: flex; align-items: center; gap: 8px; min-height: 36px; font-weight: 400; }
+.new-event .ticks input { width: 22px; height: 22px; margin: 0; accent-color: var(--ink); }
+.preview { background: var(--paper); border-radius: 6px; overflow: hidden; }
+.preview p { padding: 12px 16px; }
+.problems { padding: 14px 16px; border: 1.5px solid var(--sindoor); background: var(--sindoor-pale); border-radius: 6px; }
+.problems ul { list-style: disc; padding-left: 20px; margin-top: 6px; }
+
 .period, .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
 .period input { padding: 6px 8px; }
 .period a { grid-column: 1 / -1; }
@@ -256,5 +280,9 @@ tbody th { font-weight: 600; }
   .house { margin: 0; padding-bottom: 20px; }
   .block > header { max-width: 700px; margin: 0 auto; }
   .tray { position: sticky; top: 16px; bottom: auto; margin: 0; padding: 18px; border: 2px solid var(--ink); border-radius: 6px; }
+}
+@media (min-width: 940px) {
+  .new-event { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; gap: 28px 32px; }
+  .preview { position: sticky; top: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }

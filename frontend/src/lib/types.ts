@@ -88,6 +88,13 @@ export interface Booking {
 export interface OrganizerEvent extends EventSummary {
   first_sale: string | null;
   last_sale: string | null;
+  is_listed: boolean;
+}
+export interface EventDefaults {
+  timezone: string;
+  limits: { max_seats_per_booking: number; hold_seconds: number; holds_per_minute: number };
+  charges: { service_fee_percent: number; service_fee_min: number; service_fee_max: number; vat_percent: number };
+  refund_tiers: { hours_before: number; percent: number }[];
 }
 export interface Day { day: string; revenue: number; bookings: number; refunded: number }
 export interface SectionReport {

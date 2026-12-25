@@ -8,6 +8,7 @@ import { BookingPage, BookingsPage } from "./pages/BookingPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { EventsPage } from "./pages/EventsPage";
+import { NewEventPage } from "./pages/NewEventPage";
 import { SeatMapPage } from "./pages/SeatMapPage";
 import { Failed, Loading } from "./parts/common";
 import { SignInForm } from "./parts/SignInForm";
@@ -43,6 +44,7 @@ function App() {
       <a className="skip" href="#main">Skip to content</a>
       <nav className="top" aria-label="Main">
         <Link to="/">{organizer ? "Sales" : "Events"}</Link>
+        {organizer && <Link to="/new-event">Add event</Link>}
         {customer && <Link to="/bookings">My bookings</Link>}
         {user
           ? <button onClick={signOut}>Sign out<span className="who"> {user.email}</span></button>
@@ -51,6 +53,7 @@ function App() {
       <main id="main">
         <Routes>
           <Route path="/" element={organizer ? <DashboardPage /> : <EventsPage />} />
+          {organizer && <Route path="/new-event" element={<NewEventPage />} />}
           <Route path="/sign-in" element={<SignInPage user={user} onSignIn={setUser} />} />
           <Route path="/events/:eventId" element={<SeatMapPage user={user} onSignIn={setUser} />} />
           <Route path="/checkout/:id" element={mine(<CheckoutPage />)} />

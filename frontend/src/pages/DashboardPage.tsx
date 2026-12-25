@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, messageOf } from "../lib/api";
 import { bdt, dayLabel, plural, shortDateTime } from "../lib/format";
 import type { BookingPage as Page, Day, Issue, OrganizerEvent, SectionReport } from "../lib/types";
@@ -24,22 +24,39 @@ function useData<T>(path: string | null) {
 
 export function DashboardPage() {
   const events = useData<OrganizerEvent[]>("/api/organizer/events");
-  const [eventId, setEventId] = useState<number | null>(null);
+  const [query, setQuery] = useSearchParams();
   if (events.error) return <Failed message={events.error} retry={events.reload} />;
   if (!events.data) return <Loading what="your events" />;
-  if (!events.data.length) return <div className="state"><p>You have no events yet. Load one with the <code>load_event</code> command.</p></div>;
-  const event = events.data.find((e) => e.id === eventId) ?? events.data[0]!;
+  if (!events.data.length) return <div className="state"><p>You have no events yet.</p><Link className="button primary" to="/new-event">Add your first event</Link></div>;
+  const event = events.data.find((e) => e.id === Number(query.get("event"))) ?? events.data[0]!;
   return (
     <div className="page">
       <header className="dash-head">
         <h1>Sales</h1>
         <label>Event
-          <select value={event.id} onChange={(e) => setEventId(Number(e.target.value))}>
+          <select value={event.id} onChange={(e) => setQuery({ event: e.target.value })}>
             {events.data.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select>
         </label>
       </header>
+      <OnSale event={event} reload={events.reload} />
       <EventReport key={event.id} event={event} />
+    </div>
+  );
+}
+
+function OnSale({ event, reload }: { event: OrganizerEvent; reload: () => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const flip = () => api(`/api/organizer/events/${event.id}/listed`, { body: { is_listed: !event.is_listed } })
+    .then(() => { setError(null); reload(); })
+    .catch((e: unknown) => setError(messageOf(e)));
+  return (
+    <div className="on-sale">
+      <p role="status">
+        {event.is_listed ? "Customers can see this event." : "This event is hidden from customers. Bookings made before stay valid."}
+      </p>
+      <button className="button small" onClick={() => void flip()}>{event.is_listed ? "Hide from customers" : "Show to customers"}</button>
+      {error && <p className="hint hint-warn" role="alert">{error}</p>}
     </div>
   );
 }
