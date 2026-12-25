@@ -25,7 +25,12 @@ def test_tc20_customers(event, customer, make_customer, at):
     url = f"/api/bookings/{booking}"
     assert api(customer).get(url).status_code == 200
     assert stranger.get(url).status_code == 404
-    for action, data in (("pay", {}), ("release", {}), ("coupon", {}), ("cancel", {"seats": ["C-1"]})):
+    for action, data in (
+        ("pay", {}),
+        ("release", {}),
+        ("coupon", {}),
+        ("cancel", {"seats": ["C-1"]}),
+    ):
         assert stranger.post(f"{url}/{action}", data, format="json").status_code == 404
     assert stranger.get("/api/bookings").json() == []
     for report in ("daily", "sections", "bookings", "attention"):
@@ -45,8 +50,12 @@ def test_organizers_see_only_their_events(event, organizer, customer):
 
 
 def test_signed_out_is_401(event):
-    for url in ("/api/events", f"/api/events/{event.pk}/map", "/api/bookings",
-                f"/api/organizer/events/{event.pk}/daily"):
+    for url in (
+        "/api/events",
+        f"/api/events/{event.pk}/map",
+        "/api/bookings",
+        f"/api/organizer/events/{event.pk}/daily",
+    ):
         assert api().get(url).status_code == 401
 
 
@@ -56,7 +65,9 @@ def test_sign_in_needs_csrf_and_sets_an_http_only_cookie(customer):
     assert browser.post("/api/session", login, "application/json").status_code == 403
     token = browser.get("/api/session").cookies["csrftoken"].value
     headers = {"X-CSRFToken": token}
-    bad = browser.post("/api/session", login | {"password": "x"}, "application/json", headers=headers)
+    bad = browser.post(
+        "/api/session", login | {"password": "x"}, "application/json", headers=headers
+    )
     assert bad.status_code == 400
     good = browser.post("/api/session", login, "application/json", headers=headers)
     assert good.json()["user"]["role"] == "customer"
@@ -66,14 +77,20 @@ def test_sign_in_needs_csrf_and_sets_an_http_only_cookie(customer):
 
 def test_reports_have_the_right_numbers(event, organizer, make_customer):
     load_appendix_b(event, make_customer())
-    get = lambda name, q="": api(organizer).get(  # noqa: E731
-        f"/api/organizer/events/{event.pk}/{name}?{PERIOD}{q}").json()
+    get = lambda name, q="": (
+        api(organizer).get(f"/api/organizer/events/{event.pk}/{name}?{PERIOD}{q}").json()
+    )
     days = get("daily")["days"]
     assert len(days) == 12
     assert [d["bookings"] for d in days] == [1, 2, 1] + [0] * 8 + [2]
     page = get("bookings", "&size=4")
     rest = get("bookings", f"&size=4&cursor={page['next']}")
-    assert (page["total"], len(page["results"]), len(rest["results"]), rest["next"]) == (6, 4, 2, None)
+    assert (page["total"], len(page["results"]), len(rest["results"]), rest["next"]) == (
+        6,
+        4,
+        2,
+        None,
+    )
     assert get("bookings", "&email=nobody")["results"] == []
     assert get("bookings", "&cursor=rubbish")["error"]["code"] == "INVALID"
 
@@ -120,7 +137,10 @@ async def test_seat_change_arrives_within_a_second_and_gaps_can_be_filled(event,
         assert r.status_code == 201
         message = await asyncio.wait_for(ws.receive_json_from(), 1)
         assert message["seq"] == 1
-        assert [(c["seat"], c["state"]) for c in message["changes"]] == [("C-1", "held"), ("C-2", "held")]
+        assert [(c["seat"], c["state"]) for c in message["changes"]] == [
+            ("C-1", "held"),
+            ("C-2", "held"),
+        ]
         await ws.send_json_to({"type": "ping"})
         assert (await ws.receive_json_from())["seq"] == 1
         client = await sync_to_async(api)(customer)

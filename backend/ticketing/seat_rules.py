@@ -71,9 +71,8 @@ def check_selection(
         new = lonely(row, taken | selected) - lonely(row, taken)
         alone += [label for label, _ in row if label in new]
 
-    if alone and len(selected) == 1 and section_runs is not None:
-        if only_pairs_left(section_runs()):
-            alone = []
+    if alone and len(selected) == 1 and section_runs and only_pairs_left(section_runs()):
+        alone = []
     found += [
         Violation(
             LONELY_SEAT,

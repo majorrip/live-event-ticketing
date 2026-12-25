@@ -6,6 +6,7 @@ import json
 import secrets
 from dataclasses import dataclass
 from datetime import datetime
+from uuid import UUID
 
 from django.conf import settings
 from django.db import transaction
@@ -30,7 +31,7 @@ class Rejected(Exception):
 
 
 @transaction.atomic
-def start_payment(booking_id: object) -> Payment:
+def start_payment(booking_id: UUID | str) -> Payment:
     """Open a payment, or return the one that is already open (double click on Pay)."""
     booking = Booking.objects.select_for_update().get(pk=booking_id)
     now = clock.now()
@@ -193,7 +194,10 @@ def _confirm_late(booking: Booking, payment: Payment, now: datetime) -> tuple[st
     seat_ids = list(booking.seats.values_list("seat_id", flat=True))
     if lost := taken_labels(now, pk__in=seat_ids):
         return _give_back(
-            booking, payment, now, f"Hold expired and {', '.join(sorted(lost))} went to someone else"
+            booking,
+            payment,
+            now,
+            f"Hold expired and {', '.join(sorted(lost))} went to someone else",
         )
     if now >= booking.event.starts_at:
         return _give_back(booking, payment, now, "Hold expired and the event has started")
@@ -206,9 +210,7 @@ def _confirm_late(booking: Booking, payment: Payment, now: datetime) -> tuple[st
     return result
 
 
-def _give_back(
-    booking: Booking, payment: Payment, now: datetime, reason: str
-) -> tuple[str, str]:
+def _give_back(booking: Booking, payment: Payment, now: datetime, reason: str) -> tuple[str, str]:
     """Money we may not keep. The booking is untouched; the payment waits for its refund."""
     _settle(payment, P.REFUND_DUE, now, reason)
     Refund.objects.create(

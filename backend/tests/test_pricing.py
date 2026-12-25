@@ -23,15 +23,32 @@ TIERS = [(72 * 3600, 9000), (24 * 3600, 5000)]
 
 RULES = Promotions(
     offers=(
-        Promo("P1", "Early bird", True, 1200, sections=frozenset({"GOLD", "SILVER"}), ends_at=NEW_YEAR),
+        Promo(
+            "P1", "Early bird", True, 1200, sections=frozenset({"GOLD", "SILVER"}), ends_at=NEW_YEAR
+        ),
         Promo("P2", "Group", False, 800, min_seats=4, tie_rank=1),
-        Promo("P3", "Coupon", False, 1500, coupon_code="STAGE15", min_subtotal=500_000,
-              max_discount=60_000, ends_at=datetime(2027, 1, 10, tzinfo=DHAKA), tie_rank=2),
+        Promo(
+            "P3",
+            "Coupon",
+            False,
+            1500,
+            coupon_code="STAGE15",
+            min_subtotal=500_000,
+            max_discount=60_000,
+            ends_at=datetime(2027, 1, 10, tzinfo=DHAKA),
+            tie_rank=2,
+        ),
     ),
-    service_fee_bp=250, service_fee_min=4_000, service_fee_max=15_000, vat_bp=500,
+    service_fee_bp=250,
+    service_fee_min=4_000,
+    service_fee_max=15_000,
+    vat_bp=500,
 )
-SECTIONS = {**dict.fromkeys("AB", ("VIP", 350_000)), **dict.fromkeys("CDEF", ("GOLD", 225_000)),
-            **dict.fromkeys("GHJKLM", ("SILVER", 127_500))}
+SECTIONS = {
+    **dict.fromkeys("AB", ("VIP", 350_000)),
+    **dict.fromkeys("CDEF", ("GOLD", 225_000)),
+    **dict.fromkeys("GHJKLM", ("SILVER", 127_500)),
+}
 
 
 def seats(*labels: str) -> list[PricedSeat]:
@@ -78,7 +95,11 @@ def test_tc11_subtotal_too_low_for_coupon():
 def test_tc12_net_prices():
     p = price_booking(list(reversed(X)), RULES, "STAGE15", BEFORE)  # input order must not matter
     assert {s.label: s.net for s in p.seats} == {
-        "C-1": 181_783, "C-2": 181_784, "G-1": 103_011, "G-2": 103_011, "G-3": 103_011,
+        "C-1": 181_783,
+        "C-2": 181_784,
+        "G-1": 103_011,
+        "G-2": 103_011,
+        "G-3": 103_011,
     }
     assert sum(s.net for s in p.seats) == 672_600
 
@@ -107,9 +128,15 @@ def test_coupon_ends_exactly_at_its_deadline():
 
 def test_equal_discounts_go_to_the_group_offer():
     rules = Promotions(
-        offers=(Promo("P3", "c", False, 800, coupon_code="X", tie_rank=2),
-                Promo("P2", "g", False, 800, min_seats=4, tie_rank=1)),
-        service_fee_bp=0, service_fee_min=0, service_fee_max=0, vat_bp=0)
+        offers=(
+            Promo("P3", "c", False, 800, coupon_code="X", tie_rank=2),
+            Promo("P2", "g", False, 800, min_seats=4, tie_rank=1),
+        ),
+        service_fee_bp=0,
+        service_fee_min=0,
+        service_fee_max=0,
+        vat_bp=0,
+    )
     assert price_booking(Z, rules, "X", BEFORE).discount_key == "P2"
 
 

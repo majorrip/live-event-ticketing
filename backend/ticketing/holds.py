@@ -4,6 +4,7 @@ import hashlib
 import json
 from collections.abc import Iterable
 from datetime import datetime, timedelta
+from uuid import UUID
 
 from django.db import IntegrityError, transaction
 
@@ -106,15 +107,11 @@ def evaluate(event: Event, chosen: list[str], seats: list[Seat], now: datetime) 
 
     violations: list[Violation] = []
     if missing := [label for label in chosen if label not in known]:
-        violations.append(
-            Violation(UNKNOWN_SEAT, missing, f"No such seat: {', '.join(missing)}.")
-        )
+        violations.append(Violation(UNKNOWN_SEAT, missing, f"No such seat: {', '.join(missing)}."))
     lost = [label for label in chosen if label in taken]
     if lost:
         verb = "is" if len(lost) == 1 else "are"
-        violations.append(
-            Violation(SEAT_TAKEN, lost, f"{', '.join(lost)} {verb} already taken.")
-        )
+        violations.append(Violation(SEAT_TAKEN, lost, f"{', '.join(lost)} {verb} already taken."))
     violations += check_selection(
         set(chosen),
         rows,
@@ -141,7 +138,7 @@ def _replay(user: User, key: str, fingerprint: str) -> Booking | None:
 
 
 @transaction.atomic
-def release(booking_id: object) -> Booking:
+def release(booking_id: UUID | str) -> Booking:
     """The customer gives the seats back before paying."""
     booking = Booking.objects.select_for_update().get(pk=booking_id)
     now = clock.now()
@@ -156,15 +153,13 @@ def release(booking_id: object) -> Booking:
 
 
 @transaction.atomic
-def change_coupon(booking_id: object, coupon: str | None) -> Booking:
+def change_coupon(booking_id: UUID | str, coupon: str | None) -> Booking:
     """Re-price with another coupon, still at the time the hold was created."""
     booking = Booking.objects.select_for_update().select_related("event").get(pk=booking_id)
     if booking.status != S.HELD or booking.hold_expires_at <= clock.now():
         raise Conflict("This hold has ended, so the price cannot change.", code="NOT_HELD")
     if booking.payments.filter(status="PENDING").exists():
-        raise Conflict(
-            "Payment has started, so the price is locked.", code="PAYMENT_STARTED"
-        )
+        raise Conflict("Payment has started, so the price is locked.", code="PAYMENT_STARTED")
     code = normalise_coupon(coupon)
     claims = {c.seat.label: c for c in booking.seats.select_related("seat__row__section")}
     price = price_seats(booking.event, [c.seat for c in claims.values()], code, booking.created_at)

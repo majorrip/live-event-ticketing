@@ -57,7 +57,9 @@ def load_appendix_b(event: Event, user: User) -> dict[str, Booking]:
     bookings = {}
     for name, at, seats, coupon in APPENDIX_B:
         with clock.freeze(datetime.fromisoformat(at)):
-            booking = create_hold(user, event, seats.split(), coupon, f"appendix-b-{event.pk}-{name}")
+            booking = create_hold(
+                user, event, seats.split(), coupon, f"appendix-b-{event.pk}-{name}"
+            )
             pay(booking)
             issue_tickets(str(booking.pk))
         booking.refresh_from_db()

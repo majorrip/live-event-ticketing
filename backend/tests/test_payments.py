@@ -45,7 +45,9 @@ def held(event, customer, at):
 
 
 def test_example_signature_of_appendix_c():
-    body = b'{"event_id":"evt_1001","type":"payment.succeeded","payment_ref":"PAY-1001","amount":7220}'
+    body = (
+        b'{"event_id":"evt_1001","type":"payment.succeeded","payment_ref":"PAY-1001","amount":7220}'
+    )
     assert payments.sign(1798700000, body, SECRET) == (
         "80b3d49b457bfe360e0575fcdb493bc3e406db312494266eddb9018c71d6d7d4"
     )
@@ -54,9 +56,14 @@ def test_example_signature_of_appendix_c():
 def test_tc08_price_through_the_api(held, customer):
     price = api(customer).get(f"/api/bookings/{held[0]}").json()["price"]
     assert price == {
-        "gross": 832500, "early_bird": 99900, "discount": 60000,
-        "discount_label": "Coupon STAGE15", "service_fee": 15000, "vat": 34380,
-        "payable": 722000, "coupon_result": "applied",
+        "gross": 832500,
+        "early_bird": 99900,
+        "discount": 60000,
+        "discount_label": "Coupon STAGE15",
+        "service_fee": 15000,
+        "vat": 34380,
+        "payable": 722000,
+        "coupon_result": "applied",
     }
 
 
@@ -91,7 +98,12 @@ def test_tc13_two_parallel_cancels_refund_once(transactional_db, event, customer
     with at(LAST_YEAR):
         booking = buy(customer, event, "C-1 C-2")
         answers = in_parallel(
-            *[lambda: api(customer).post(f"/api/bookings/{booking}/cancel", {"seats": ["C-1"]}, format="json")] * 4
+            *[
+                lambda: api(customer).post(
+                    f"/api/bookings/{booking}/cancel", {"seats": ["C-1"]}, format="json"
+                )
+            ]
+            * 4
         )
     assert sorted(a.status_code for a in answers) == [200, 409, 409, 409]
     assert Refund.objects.count() == 1
@@ -114,7 +126,7 @@ def test_tc16_same_event_three_times_in_parallel(held):
 
 
 def test_success_with_a_new_event_id_is_not_a_second_payment(held):
-    booking, ref = held
+    _booking, ref = held
     webhook(ref, 7220)
     assert webhook(ref, 7220).json()["outcome"] == "already_settled"
     assert not Refund.objects.exists()
@@ -208,13 +220,19 @@ def test_late_payment_races_a_new_hold(event, make_customer, at):
                 lambda: hold(b, event, "C-2 C-1"),
             )
             assert (paid.json()["outcome"], held.status_code) in {
-                ("paid", 409), ("paid_late", 409), ("refund_due", 201),
+                ("paid", 409),
+                ("paid_late", 409),
+                ("refund_due", 201),
             }
             assert BookingSeat.objects.filter(active=True).count() == 2
             if held.status_code == 201:
                 api(b).post(f"/api/bookings/{held.json()['id']}/release")
             else:
-                api(a).post(f"/api/bookings/{booking['id']}/cancel", {"seats": ["C-1", "C-2"]}, format="json")
+                api(a).post(
+                    f"/api/bookings/{booking['id']}/cancel",
+                    {"seats": ["C-1", "C-2"]},
+                    format="json",
+                )
 
 
 def test_payment_after_release_is_refunded(held, customer):
@@ -238,7 +256,7 @@ def test_tc19_changed_body_or_old_timestamp(held):
 
 def test_crash_after_commit(held):
     """C3: paid and committed, but no answer was sent and no ticket job was queued."""
-    booking, ref = held
+    _booking, ref = held
     webhook(ref, 7220, event_id="evt_c3")
     assert not Ticket.objects.exists()  # tests never queue jobs, just like the crash
     assert webhook(ref, 7220, event_id="evt_c3").json()["outcome"] == "duplicate"
@@ -264,7 +282,9 @@ def test_unknown_payment_is_kept(event):
 
 def test_no_payment_for_an_expired_hold(held, customer, at):
     with at(dhaka(2027, 1, 1, 0, 9)):
-        assert api(customer).post(f"/api/bookings/{held[0]}/pay").json()["error"]["code"] == "NOT_HELD"
+        assert (
+            api(customer).post(f"/api/bookings/{held[0]}/pay").json()["error"]["code"] == "NOT_HELD"
+        )
 
 
 def test_coupon_keeps_the_price_of_the_hold_time(event, customer, at):
@@ -272,7 +292,10 @@ def test_coupon_keeps_the_price_of_the_hold_time(event, customer, at):
         booking = hold(customer, event, "C-1 C-2 G-1 G-2 G-3").json()["id"]
     with at(dhaka(2027, 1, 1, 0, 5)):  # early bird is over, but not for this hold
         url = f"/api/bookings/{booking}/coupon"
-        assert api(customer).post(url, {"coupon": "stage15"}, format="json").json()["price"]["payable"] == 722000
+        assert (
+            api(customer).post(url, {"coupon": "stage15"}, format="json").json()["price"]["payable"]
+            == 722000
+        )
         pay_ref(customer, booking)
         r = api(customer).post(url, {"coupon": ""}, format="json")
         assert r.json()["error"]["code"] == "PAYMENT_STARTED"

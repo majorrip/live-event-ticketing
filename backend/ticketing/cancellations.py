@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable
 from datetime import datetime
+from uuid import UUID
 
 from django.db import transaction
 
@@ -19,14 +20,14 @@ def tier_of(event: Event, at: datetime) -> tuple[int, int | None]:
 
 
 @transaction.atomic
-def cancel_seats(booking_id: object, labels: Iterable[str]) -> list[Refund]:
+def cancel_seats(booking_id: UUID | str, labels: Iterable[str]) -> list[Refund]:
     chosen = set(labels)
     if not chosen:
         raise Problem("Choose at least one seat to cancel.", code="NO_SEATS")
     known = Booking.objects.get(pk=booking_id)
     lock_rows(known.seats.values_list("seat__row_id", flat=True))
-    booking = Booking.objects.select_for_update(of=("self",)).select_related("event").get(
-        pk=booking_id
+    booking = (
+        Booking.objects.select_for_update(of=("self",)).select_related("event").get(pk=booking_id)
     )
     if booking.status != S.PAID:
         raise Conflict("Only a paid booking can be cancelled.", code="NOT_PAID")

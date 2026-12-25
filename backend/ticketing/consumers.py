@@ -42,9 +42,7 @@ class SeatMapConsumer(AsyncJsonWebsocketConsumer):
     async def send_version(self, kind: str) -> None:
         seq = await database_sync_to_async(map_version)(self.event_id)
         now = await database_sync_to_async(clock.now)()
-        await self.send_json(
-            {"type": kind, "seq": seq, "server_time": int(now.timestamp() * 1000)}
-        )
+        await self.send_json({"type": kind, "seq": seq, "server_time": int(now.timestamp() * 1000)})
 
     async def seats_changed(self, message: dict[str, Any]) -> None:
         await self.send_json(

@@ -36,7 +36,9 @@ def price_seats(event: Event, seats: Iterable[Seat], coupon: str, at: datetime) 
     """`seats` need row and row.section loaded."""
     return price_booking(
         [
-            PricedSeat(s.label, s.row.section.name, s.row.section.price, (s.row.position, s.position))
+            PricedSeat(
+                s.label, s.row.section.name, s.row.section.price, (s.row.position, s.position)
+            )
             for s in seats
         ],
         promotions_of(event),

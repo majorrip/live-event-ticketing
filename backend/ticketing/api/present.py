@@ -33,7 +33,12 @@ def price(p: Price) -> dict:
 
 def booking_queryset():
     return Booking.objects.select_related("event").prefetch_related(
-        "seats__seat__row", "seats__section", "seats__ticket", "seats__refund", "payments", "refunds"
+        "seats__seat__row",
+        "seats__section",
+        "seats__ticket",
+        "seats__refund",
+        "payments",
+        "refunds",
     )
 
 
@@ -99,10 +104,7 @@ def seat_map(event: Event, user) -> dict:
     # Version first, seats second: a change in between is then delivered again, never missed.
     seq = map_version(event.pk)
     now = clock_now()
-    claims = {
-        c["seat_id"]: c
-        for c in event_claims(event.pk, now)
-    }
+    claims = {c["seat_id"]: c for c in event_claims(event.pk, now)}
     seats_by_row: dict[int, list] = {}
     for pk, row_id, label, number, position in (
         Seat.objects.filter(event=event)
@@ -122,9 +124,7 @@ def seat_map(event: Event, user) -> dict:
         {
             "name": s.name,
             "price": s.price,
-            "rows": [
-                {"label": r.label, "seats": seats_by_row.get(r.pk, [])} for r in s.rows.all()
-            ],
+            "rows": [{"label": r.label, "seats": seats_by_row.get(r.pk, [])} for r in s.rows.all()],
         }
         for s in event.sections.prefetch_related("rows")
     ]

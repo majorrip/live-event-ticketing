@@ -52,11 +52,17 @@ def test_tc04_seat_that_was_already_alone(event, customer, make_customer):
 
 def test_d2_last_pair_of_a_section_can_be_split(event, make_customer):
     for start in range(1, 9, 4):
-        assert hold(make_customer(), event, [f"A-{n}" for n in range(start, start + 4)]).status_code == 201
+        assert (
+            hold(make_customer(), event, [f"A-{n}" for n in range(start, start + 4)]).status_code
+            == 201
+        )
     # Row B is still empty, so a single customer has other choices in VIP.
     assert violations(hold(make_customer(), event, "A-9")) == [("LONELY_SEAT", ["A-10"])]
     for start in (1, 6):
-        assert hold(make_customer(), event, [f"B-{n}" for n in range(start, start + 5)]).status_code == 201
+        assert (
+            hold(make_customer(), event, [f"B-{n}" for n in range(start, start + 5)]).status_code
+            == 201
+        )
     assert hold(make_customer(), event, "A-9").status_code == 201
 
 
@@ -65,7 +71,9 @@ def test_taken_and_other_rules_are_reported_together(event, customer, make_custo
     r = hold(customer, event, "C-1 C-4 Q-9")
     assert r.status_code == 409
     assert violations(r) == [
-        ("UNKNOWN_SEAT", ["Q-9"]), ("SEAT_TAKEN", ["C-1"]), ("LONELY_SEAT", ["C-3"]),
+        ("UNKNOWN_SEAT", ["Q-9"]),
+        ("SEAT_TAKEN", ["C-1"]),
+        ("LONELY_SEAT", ["C-3"]),
     ]
 
 
@@ -116,7 +124,12 @@ def test_database_alone_refuses_a_double_sale_and_an_illegal_move(event, custome
     seat = Seat.objects.select_related("row").get(event=event, label="C-1")
     with pytest.raises(IntegrityError, match="one_active_claim_per_seat"), transaction.atomic():
         BookingSeat.objects.create(
-            booking_id=other, seat=seat, section=seat.row.section, list_price=1, early_bird=0, net_price=1
+            booking_id=other,
+            seat=seat,
+            section=seat.row.section,
+            list_price=1,
+            early_bird=0,
+            net_price=1,
         )
     with pytest.raises(IntegrityError, match="illegal booking transition"), transaction.atomic():
         Booking.objects.filter(pk=other).update(status="CANCELLED", paid_at=NOON)
@@ -145,9 +158,12 @@ def test_tc06_never_leaves_e3_alone(event, make_customer):
         loser = next(r for r in answers if r.status_code == 422)
         assert violations(loser) == [("LONELY_SEAT", ["E-3"])]
         winner = next(r for r in answers if r.status_code == 201)
-        assert client(a if winner is answers[0] else b).post(
-            f"/api/bookings/{winner.json()['id']}/release"
-        ).status_code == 200
+        assert (
+            client(a if winner is answers[0] else b)
+            .post(f"/api/bookings/{winner.json()['id']}/release")
+            .status_code
+            == 200
+        )
 
 
 @pytest.mark.django_db(transaction=True)
@@ -194,6 +210,9 @@ def test_expired_hold_is_taken_over_by_exactly_one(event, customer, make_custome
     with at(dhaka(2026, 12, 28, 12, 9)):
         users = [make_customer() for _ in range(8)]
         answers = in_parallel(
-            *[lambda u=u, s=s: hold(u, event, s) for u, s in zip(users, ["C-1 C-2", "D-1"] * 4)]
+            *[
+                lambda u=u, s=s: hold(u, event, s)
+                for u, s in zip(users, ["C-1 C-2", "D-1"] * 4, strict=False)
+            ]
         )
     assert sorted(a.status_code for a in answers) == [201, 201] + [409] * 6

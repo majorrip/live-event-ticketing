@@ -34,7 +34,8 @@ def test_tc02_leaves_one_alone():
 
 def test_tc03_both_listed():
     assert summary(check("D", 12, [], ["D-2", "D-3", "D-5"])) == [
-        ("LONELY_SEAT", ["D-1"]), ("LONELY_SEAT", ["D-4"]),
+        ("LONELY_SEAT", ["D-1"]),
+        ("LONELY_SEAT", ["D-4"]),
     ]
 
 
@@ -45,7 +46,8 @@ def test_tc04_already_alone_is_bookable():
 def test_all_violations_come_together():
     chosen = [f"C-{n}" for n in range(2, 9)]
     assert summary(check("C", 12, [], chosen)) == [
-        ("MAX_SEATS", sorted(chosen)), ("LONELY_SEAT", ["C-1"]),
+        ("MAX_SEATS", sorted(chosen)),
+        ("LONELY_SEAT", ["C-1"]),
     ]
 
 

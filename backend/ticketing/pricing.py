@@ -193,9 +193,7 @@ def _coupon_result(
 ) -> str:
     if not coupon:
         return ""
-    offer = next(
-        (p for p in promotions.offers if normalise_coupon(p.coupon_code) == coupon), None
-    )
+    offer = next((p for p in promotions.offers if normalise_coupon(p.coupon_code) == coupon), None)
     if offer is None:
         return "unknown"
     if offer is best:
