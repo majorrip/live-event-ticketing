@@ -257,6 +257,9 @@ def test_a_visitor_browses_and_signs_in_only_to_hold(event, open_as):
     assert page.evaluate(CONTRAST) == []
     if shots := os.environ.get("SHOTS"):
         page.screenshot(path=f"{shots}/landing.png")
+        page.set_viewport_size({"width": 1280, "height": 800})
+        page.screenshot(path=f"{shots}/landing-wide.png")
+        page.set_viewport_size({"width": 360, "height": 740})
 
     page.locator(f'a[href="/events/{event}"]').click()
     wait_live(page)
@@ -295,3 +298,66 @@ def test_sign_in_never_leads_to_another_site(open_as):
     page = open_as(None, "/sign-in?next=//example.com")
     sign_in(page)
     expect(page.get_by_role("heading", name="Upcoming events")).to_be_visible()
+
+
+def test_an_organizer_adds_an_event_and_a_visitor_sees_it(open_as):
+    page = open_as("organizer", "/new-event", width=360, height=740)
+    name = f"Folk Night {time.time_ns()}"
+    page.get_by_label("Name", exact=True).fill(name)
+    page.get_by_label("Venue").fill("Shilpakala Academy")
+    page.get_by_label("Starts").fill("2020-01-01T19:00")
+    for i, (section, price, rows, seats) in enumerate(
+        (("Front", "1500", "2", "8"), ("Back", "700.50", "3", "12"))
+    ):
+        if i:
+            page.get_by_role("button", name="Add a section").click()
+        part = page.get_by_role("group", name=f"Section {i + 1}")
+        part.get_by_label("Section name").fill(section)
+        part.get_by_label("Price, BDT").fill(price)
+        part.get_by_label("Rows", exact=True).fill(rows)
+        part.get_by_label("Seats per row").fill(seats)
+    expect(page.get_by_text("Rows C to E")).to_be_visible()
+    expect(page.locator(".preview")).to_contain_text("52 seats")
+    page.get_by_role("button", name="Add early bird").click()
+    page.get_by_label("Discount, %").fill("10")
+    page.get_by_label("Front", exact=True).uncheck()
+    assert page.evaluate("document.documentElement.scrollWidth") == 360
+    assert page.evaluate(CONTRAST) == []
+    if shots := os.environ.get("SHOTS"):
+        page.screenshot(path=f"{shots}/new-event.png", full_page=True)
+
+    page.get_by_role("button", name="Add event").click()
+    expect(page.get_by_role("alert")).to_contain_text("The event must start in the future.")
+    page.get_by_label("Starts").fill("2027-06-01T19:00")
+    page.get_by_role("button", name="Add event").click()
+    page.wait_for_url("**/?event=*")
+    expect(page.get_by_role("combobox", name="Event")).to_contain_text(name)
+
+    visitor = open_as(None)
+    card = visitor.locator(".event-card", has_text=name)
+    expect(card).to_contain_text("From BDT 700.50")
+    expect(card).to_contain_text("52 seats left")
+    card.get_by_role("link").click()
+    seat(visitor, "C-6").click()
+    seat(visitor, "C-7").click()
+    visitor.locator(".tray summary").click()
+    expect(visitor.locator(".tray")).to_contain_text("−140.10")  # early bird only at the back
+
+    page.get_by_role("button", name="Hide from customers").click()
+    expect(page.get_by_text("This event is hidden from customers.")).to_be_visible()
+    visitor.goto(visitor.url.split("/events")[0])
+    expect(visitor.get_by_role("heading", name="Upcoming events")).to_be_visible()
+    expect(visitor.locator(".event-card").first).to_be_visible()
+    expect(card).to_have_count(0)
+
+
+def test_only_the_organizer_can_open_the_add_event_screen(open_as):
+    for who in (None, "customer"):
+        page = open_as(who, "/new-event")
+        expect(page.get_by_role("heading", name="Upcoming events")).to_be_visible()
+        expect(page.get_by_role("link", name="Add event")).to_have_count(0)
+    page = open_as("organizer")
+    page.get_by_role("link", name="Add event").click()
+    expect(page.get_by_role("heading", name="Add an event")).to_be_visible()
+    if shots := os.environ.get("SHOTS"):
+        page.screenshot(path=f"{shots}/new-event-wide.png")

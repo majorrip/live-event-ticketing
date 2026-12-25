@@ -138,8 +138,16 @@ localStorage. The price is one small query per request, and CSRF protection: `Sa
 | Hold, pay, cancel | asked to sign in (401) | yes | no (403) |
 | A booking | no (401) | own only, others 404 | in the list of own events |
 | Reports | no (401) | no (403) | own events, others 404 |
+| Add an event, hide or show it | no (401) | no (403) | yes, own events |
 
 The server checks this for REST and for the WebSocket. A seat map never says who holds or bought a seat.
+
+## Adding an event
+
+Sign in as the organizer and choose **Add event**: sections, rows, prices, aisles, offers, fees, limits and refund
+rules. The form and the `load_event` command create events through the same code. The form starts with the fees and
+limits of the organizer's latest event, which come from the database. A new event is on sale at once, and
+**Hide from customers** on the Sales page takes it off again.
 
 ## Trade-offs
 
@@ -161,6 +169,7 @@ More in [DECISIONS.md](DECISIONS.md), [PERFORMANCE.md](PERFORMANCE.md) and [REVI
 ## Unfinished
 
 - No sign-up screen. Accounts come from the seed command.
+- An event cannot be edited after it is added, only hidden and added again.
 - Refunds are recorded but not sent, since the fake gateway has no refund call. A cancellation counts as refunded
   at once; a late payment waits until the organizer marks it.
 - Seat maps stop at 5,000 seats. A larger venue needs a map per section.
