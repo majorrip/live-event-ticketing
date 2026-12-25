@@ -216,3 +216,19 @@ def test_expired_hold_is_taken_over_by_exactly_one(event, customer, make_custome
             ]
         )
     assert sorted(a.status_code for a in answers) == [201, 201] + [409] * 6
+
+
+def test_holds_work_while_redis_is_down(event, customer, settings, monkeypatch):
+    """Redis carries messages and limits. Without it we lose speed, never a sale."""
+    import redis
+
+    dead = redis.Redis(port=1, socket_connect_timeout=1)
+    monkeypatch.setattr("ticketing.redis.client", lambda: dead)
+    monkeypatch.setattr("ticketing.limits.client", lambda: dead)
+    settings.CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels_redis.core.RedisChannelLayer",
+            "CONFIG": {"hosts": ["redis://localhost:1"]},
+        }
+    }
+    assert hold(customer, event, "C-1 C-2").status_code == 201

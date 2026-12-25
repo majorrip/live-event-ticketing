@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 
+import redis
 from django.conf import settings
 
 _frozen: datetime | None = None
@@ -20,10 +21,17 @@ def now() -> datetime:
         return _frozen
     current = datetime.now(UTC)
     if settings.ALLOW_TEST_CLOCK:
-        from .redis import client
-
-        current += timedelta(seconds=float(client().get(OFFSET_KEY) or 0))
+        current += timedelta(seconds=_offset())
     return current
+
+
+def _offset() -> float:
+    from .redis import client
+
+    try:
+        return float(client().get(OFFSET_KEY) or 0)
+    except redis.RedisError:
+        return 0  # a demo feature must not stop the sale
 
 
 @contextmanager
