@@ -17,6 +17,7 @@ from rest_framework.views import APIView
 from gateway.client import open_checkout
 
 from .. import cancellations, clock, holds, payments
+from ..db import one_moment
 from ..errors import Problem
 from ..limits import limit
 from ..models import Booking, Event, Seat, SeatChange, User
@@ -213,7 +214,8 @@ class HoldsView(APIView):
 
 
 def _booking_json(pk) -> dict:
-    return present.booking(present.booking_queryset().get(pk=pk))
+    with one_moment():
+        return present.booking(present.booking_queryset().get(pk=pk))
 
 
 class BookingView(APIView):
@@ -234,7 +236,8 @@ class BookingsView(APIView):
 
     def get(self, request):
         mine = present.booking_queryset().filter(user=request.user).order_by("-created_at")[:50]
-        return Response([present.booking(b) for b in mine])
+        with one_moment():
+            return Response([present.booking(b) for b in mine])
 
 
 class ReleaseView(BookingView):

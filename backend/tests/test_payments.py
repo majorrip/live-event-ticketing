@@ -3,7 +3,7 @@
 import uuid
 
 import pytest
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 
 from ticketing import payments, tasks
 from ticketing.models import (
@@ -299,3 +299,28 @@ def test_coupon_keeps_the_price_of_the_hold_time(event, customer, at):
         pay_ref(customer, booking)
         r = api(customer).post(url, {"coupon": ""}, format="json")
         assert r.json()["error"]["code"] == "PAYMENT_STARTED"
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("path", ["/api/bookings/{}", "/api/bookings"])
+def test_a_payment_during_a_page_load_never_shows_half_of_it(held, customer, path):
+    """The webhook commits after the page has read the booking and before it reads the payment.
+    The answer must be all old or all new. A mix would tell a customer who paid "Not paid yet"."""
+    booking, ref = held
+    fired = []
+
+    def pay_in_between(execute, sql, params, many, context):
+        if 'FROM "ticketing_payment"' in sql and not fired:
+            fired.append(in_parallel(lambda: webhook(ref, 7220))[0].json()["outcome"])
+        return execute(sql, params, many, context)
+
+    client = api(customer)
+    with connection.execute_wrapper(pay_in_between):
+        seen = client.get(path.format(booking)).json()
+    seen = seen[0] if isinstance(seen, list) else seen
+    assert fired == ["paid"]
+    assert (seen["status"], seen["payment"]["status"]) in {
+        ("HELD", "PENDING"),
+        ("PAID", "SUCCEEDED"),
+    }
+    assert client.get(f"/api/bookings/{booking}").json()["status"] == "PAID"

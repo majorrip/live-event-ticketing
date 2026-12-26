@@ -19,7 +19,9 @@ export function BookingPage() {
   useEffect(load, [load]);
 
   // The browser never decides that a booking is paid. It asks until the webhook has done it.
+  // Held with a finished payment is news on its way too: never stop asking there.
   const waiting = booking?.payment?.status === "PENDING" ||
+    (booking?.status === "HELD" && booking.payment?.status === "SUCCEEDED") ||
     (booking?.status === "PAID" && booking.seats.some((s) => !s.cancelled && !s.ticket));
   useEffect(() => {
     if (!waiting) return;
