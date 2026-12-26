@@ -9,7 +9,9 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 WORKDIR /repo
 COPY backend/requirements.txt backend/requirements-dev.txt backend/
-RUN pip install --no-cache-dir -r backend/requirements-dev.txt \
+# libatomic1: Playwright's own Node needs it, and the slim image does not have it.
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 \
+ && pip install --no-cache-dir -r backend/requirements-dev.txt \
  && playwright install --with-deps chromium
 COPY frontend/package.json frontend/package-lock.json frontend/
 RUN cd frontend && npm ci
