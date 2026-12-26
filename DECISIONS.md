@@ -52,31 +52,16 @@ to a page number. For that there are the date range and the search. Counting is 
 ## Decision points
 
 ### D1. How does the database make a double sale impossible?
-A mix, with one clear guarantee: a **partial unique index** allows only one `active = true` claim per seat, so
-a second one fails whatever the code does. Before that come **row locks** on the physical seat row, because
-they also protect the lonely-seat rule and let me answer with the exact list of taken seats. All code locks in
-one order (seat rows, bookings, payment, map version), so requests cannot deadlock. I rejected `SERIALIZABLE`:
-it is correct for both rules, but on a popular row it aborts transactions, and 49 of 50 customers would go
-through retries only to learn that the seats are gone. As a check I removed the lock: five tests failed, but
-the index still refused every double sale.
+The final failsafe is the database: for every hold or sale the row is marked active, and a partial unique index allows only one active row per seat. I also lock the whole seat row before checking, because the lonely seat rule depends on the neighboring seats and an index can't check that. That lock also means the second customer gets a clear list of the taken seats instead of a database error. I rejected SERIALIZABLE isolation because on a busy row it cancels transactions, and people would sit through retries just to find out that the seat is gone.
 
 ### D2. Two free seats remain and a customer wants one
-They may buy it, but only when there is no better choice **in that section**. A single customer can always take
-a lonely seat, or the end seat of three or more, so they are stuck exactly when every free group in the section
-is a pair; only then may a pair be split. The rule exists to sell more seats, and at that point it would turn
-away a paying customer for a couple that may never come. I look at the section and not the whole event, because
-a free VIP seat for 3,500 is no answer to someone who wants 1,275. TC-02 and TC-03 still block, since other
-seats are free there.
+I would let them buy it, but only if they have no better choice in that section. A single person can always take a seat that is already alone, or the end seat of three or more. They are only stuck when every free group in the section is a pair, and only then can a pair be split. The rule is there to help sell more seats, and at that point it would turn away a real buyer for a couple who may never come.
 
 ### D3. The payment succeeds one minute after the hold expired
-**Seats still free:** the customer gets them, under the same row locks as a new hold, and sees a normal paid
-booking. **Somebody else has at least one of them,** sold or on hold: the new owner keeps it, and the late
-payment becomes `REFUND_DUE` for the full amount. I do not hand out the remaining seats, because a family of
-four does not want three. The customer reads that the seats went to someone else, how much comes back and that
-they need to do nothing, with a button to choose again. The organizer sees the payment on the dashboard and
-marks it as refunded.
+If all the seats are still free, the customer gets them and sees a normal paid booking. If someone else has taken even one of them, the new owner keeps it and the late payment is marked for a full refund. I don't give out the remaining seats, because a group of four doesn't want three. The customer sees that the seats went to someone else, how much is coming back, and a button to choose again.
 
 ### D4. Booking states
+The booking starts as HELD. Then it can become PAID, EXPIRED or RELEASED. EXPIRED can still become PAID if a late payment arrives and the seats are free, and PAID becomes CANCELLED when the last seat is cancelled. In RELEASED or CANCELLED the seats go back on sale, and those two states are final. Only one function in the code changes the status, and it checks the allowed moves while the booking is locked. A database trigger checks the same list, so even a manual UPDATE can't make an illegal move.
 
 ```mermaid
 stateDiagram-v2
@@ -88,36 +73,13 @@ stateDiagram-v2
     PAID --> CANCELLED: last seat cancelled
 ```
 
-`RELEASED` and `CANCELLED` are final, and a booking with only some seats cancelled stays `PAID`. `states.move()`
-is the only function that writes the status, and it checks this table while the booking is locked. A database
-trigger has the same table, so an `UPDATE` typed into psql fails as well. Payments have their own states, so a
-failed, wrong or late payment never has to be squeezed into the booking.
-
 ### D5. The seat map on a small phone
-First comes one question, **how many seats?**, and then each section shows its price and a "Pick 2 together"
-button that finds the best legal seats near the front and the centre. Most people never have to hit a small
-seat; those who want to get 40 px seats, a map that starts at the centre, and row letters that stay in place
-while swiping. The chosen seats, the full price and the Hold button stay at the bottom of the screen. Sold is a
-cross, someone else's hold a dashed clock and your choice a tick, so nothing depends on colour. **Tried and
-dropped:** fitting whole rows into 360 px, because a seat was then 18 px wide, too small to tap safely.
+This honestly depends on how many seats you want, since most people prioritize sitting together, so that is the first question on the screen. Each section then has a button that picks the best seats together, near the front and the center. You can still tap seats yourself: they are 40 px wide, and the row letters stay in place when you swipe. I dropped the idea of fitting a whole row on the screen, because each seat was only 18 px wide and too small to tap.
 
 Screenshots: [mobile](docs/seat-map-mobile.png), [desktop](docs/seat-map-desktop.png).
 
 ### D6. A browser misses 20 messages
-Every seat change gets the next number of its event, in the same transaction as the change, so there are no
-holes in the numbers. If 17 is followed by 38, the browser knows that it missed something. It also pings every
-5 seconds and the answer carries the current number, which covers a lost *last* message and a dead line. It then
-asks `GET /api/events/1/changes?after=17` and gets the 20 changes, or a full map if it is more than 200 behind.
-Repeated and old messages are ignored.
+Every seat change gets the next number for that event, and there are no gaps. If the browser has 17 and the next message is 38, then it knows it missed something. The browser pings the server every 5 seconds and the answer carries the latest number, so it notices even if the lost message was the last one. Then it asks for everything after 17 and gets those 20 changes. If it is more than 200 behind, it gets the whole map again.
 
 ### D7. 20,000 people open the seat map in one minute
-I have not load-tested this; it is reasoning, not measurement. The API processes and their database connections
-break first: about 330 full maps per second, plus 4,000 version checks per second from the pings, on two
-processes. Row locks come much later, since people only wait for others in the same row. I would change this, in
-this order:
-
-1. Cache the map in Redis per event for a second. The version number already repairs a slightly old copy.
-2. Answer pings from Redis.
-3. Run WebSockets in separate processes, so that viewers cannot slow down payments.
-4. Collect seat changes for 200 ms and send them as one message.
-5. Put a waiting room in front of the sale.
+The API and its database connections would break first, because every visitor loads the full map and then pings every 5 seconds. That is about 330 maps and 4,000 pings per second on two processes. First I would keep the map in Redis for about a second, then answer the pings from Redis too. After that I would run the WebSockets separately from payments and send seat changes in small batches. Last, I would add a waiting room, so people reach the sale at a speed the system can handle. This is my reasoning; it has not been load-tested.
