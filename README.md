@@ -181,4 +181,4 @@ More in [DECISIONS.md](DECISIONS.md), [PERFORMANCE.md](PERFORMANCE.md) and [REVI
 
 ## Hours spent
 
-TODO: 20 hours spent.
+- 20 hours spent.
