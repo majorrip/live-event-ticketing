@@ -89,6 +89,23 @@ services:
     depends_on:
       api: { condition: service_healthy }
 
+  # Not part of `docker compose up`. Run it with: docker compose run --rm --build tests
+  tests:
+    profiles: ["tests"]
+    build:
+      context: .
+      dockerfile: deploy/tests.Dockerfile
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/ticketing/postgres_password
+      POSTGRES_HOST: db
+      REDIS_URL: redis://redis:6379/2
+    volumes:
+      - secrets:/run/ticketing:ro
+    shm_size: 512mb
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
 volumes:
   db:
   redis:

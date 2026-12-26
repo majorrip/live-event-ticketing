@@ -26,14 +26,13 @@ jobs:
       - run: make lint
         env: { DJANGO_SECRET_KEY: ci-only, PAYMENT_WEBHOOK_SECRET: ci-only }
       - run: make test-local
-      - run: make e2e
   compose:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: docker compose up --build --detach
       - run: curl --fail --silent --show-error --retry 30 --retry-delay 3 --retry-all-errors http://localhost:8080/api/session
-      - run: docker compose run --rm api pytest -q
+      - run: docker compose run --rm --build tests
       - run: docker compose exec -T api python manage.py answers
       - if: failure()
         run: docker compose logs

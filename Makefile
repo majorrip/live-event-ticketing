@@ -1,15 +1,10 @@
-.PHONY: test test-local e2e lint
+.PHONY: test test-local lint
 
-test: ## Everything of Section 9 except the browser tests, in Docker
-	docker compose run --rm api pytest -q
-	docker compose build web
+test: ## Every test of Section 9, browser included, in Docker
+	docker compose run --rm --build tests
 
-test-local: ## The same without Docker; needs PostgreSQL and Redis on localhost
-	cd backend && python -m pytest -q
-	cd frontend && npm test
-
-e2e: ## Real browser tests (TC-21); needs PostgreSQL, Redis, Node and Chrome on this machine
-	cd e2e && python -m pytest -q
+test-local: ## The same without Docker; needs PostgreSQL, Redis, Node and Chrome on this machine
+	sh deploy/run-tests.sh
 
 lint:
 	cd backend && ruff check . && ruff format --check . && mypy config ticketing gateway

@@ -18,7 +18,8 @@ API, WEB = 8001, 8081
 BASE = f"http://localhost:{WEB}"
 ENV = os.environ | {
     "POSTGRES_DB": "ticketing_e2e",
-    "REDIS_URL": "redis://localhost:6379/1",
+    # Another Redis database than the app or the backend tests use.
+    "REDIS_URL": os.environ.get("REDIS_URL", "redis://localhost:6379/0").rsplit("/", 1)[0] + "/1",
     "ALLOW_TEST_CLOCK": "1",
     "DJANGO_SECRET_KEY": "e2e",
     "PAYMENT_WEBHOOK_SECRET": "e2e",

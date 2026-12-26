@@ -38,18 +38,19 @@ front with `COOKIE_SECURE=1`.
 ## Tests
 
 ```
-make test
+docker compose run --rm --build tests
 ```
 
-This runs the backend tests on real PostgreSQL with real parallel connections, then the web app's unit tests
-during its build. `make e2e` runs the browser tests; it needs Python, Node, PostgreSQL, Redis and Chrome on your
-machine. GitHub Actions runs all of it on every push, plus a clean `docker compose up`.
+This one command (or `make test`) runs everything: the backend tests on real PostgreSQL with real parallel
+connections, the web app's unit tests, and the browser tests in Chromium. It uses its own databases, so the running
+app is not touched. `make test-local` does the same without Docker. GitHub Actions runs both on every push.
 
 | Tests | Cases of Section 9 |
 |---|---|
 | `backend/tests/test_seat_rules.py`, `test_holds.py` | TC-01 to TC-07, TC-14, TC-15 |
 | `backend/tests/test_pricing.py`, `test_payments.py` | TC-08 to TC-13, TC-16 to TC-19 |
 | `backend/tests/test_access.py` | TC-20, and the WebSocket |
+| `backend/tests/test_gateway.py` | Appendix C: buttons, five retries, signatures |
 | `backend/tests/test_reports.py` | TC-22, number of queries. Times: `bench_reports` |
 | `e2e/test_browser.py` | TC-21, 360 px, keyboard only, contrast, countdown, late payment |
 
